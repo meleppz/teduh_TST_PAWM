@@ -1,0 +1,37 @@
+# Teduh on the STB: only microservice containers (core, gateway, tunnel), each with
+# memory and CPU limits, and restart: unless-stopped so they come back after a power cut.
+# Secrets live in .env (copy .env.example), never in git.
+
+services:
+  core-service:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_PATH: /app/data/teduh.db
+    volumes:
+      - ./data:/app/data
+    mem_limit: 256m
+    cpus: 0.5
+    # No "ports": the database and the service are only reachable through the gateway.
+
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    depends_on:
+      - core-service
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80" # for tests on the local network; the tunnel reaches gateway:80 directly
+    mem_limit: 64m
+    cpus: 0.25
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    mem_limit: 128m
+    cpus: 0.25

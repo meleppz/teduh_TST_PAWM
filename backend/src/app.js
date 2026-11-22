@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import cors from 'cors';
+import express, { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
+import YAML from 'yaml';
+
+import { requireAdmin, requireAuth } from './auth.js';
+import { adminRoutes } from './routes/admin.js';
+import { authRoutes } from './routes/auth.js';
+import { consentRoutes } from './routes/consents.js';
+import { copingRoutes } from './routes/coping.js';
+import { meRoutes } from './routes/me.js';
+import { moodRoutes } from './routes/mood.js';
+import { partnerRoutes } from './routes/partner.js';
+import { who5Routes } from './routes/who5.js';
+import { errorHandler, HttpError } from './utils/errors.js';
+
+const OPENAPI_PATH = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
+
+/** Builds the Express app. `db` and `config` are passed in so tests can use an in-memory database. */
+export function createApp({ db, config }) {
+  const app = express();
+  const ctx = { db, config };
+
+  // Behind Nginx and the Cloudflare tunnel, so the real client IP comes from the proxy header.
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(cors());
+  app.use(express.json({ limit: '100kb' }));
+
+  const api = Router();
+
+  // Rate limit for everything except the partner API, which has its own per-key limit (FR-07).
+  const ipLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: config.ipRateLimitPerMinute,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    validate: false,
+    handler: (_req, _res, next) =>
+      next(new HttpError(429, 'RATE_LIMITED', 'Terlalu banyak permintaan. Coba lagi sebentar.')),
+  });
+
+  // Public: health, docs, partner API (own auth) and login.
+  api.get('/health', (_req, res) => {
+    db.prepare('SELECT 1').get();
+    res.json({ status: 'ok', service: 'teduh-core', time: new Date().toISOString() });
+  });
+
+  const spec = YAML.parse(readFileSync(OPENAPI_PATH, 'utf8'));
+  api.get('/openapi.yaml', (_req, res) => res.type('text/yaml').send(readFileSync(OPENAPI_PATH, 'utf8')));
+  api.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'Teduh API' }));
+
+  api.use('/partner', partnerRoutes(ctx));
+
+  api.use(ipLimiter);
+  api.use(authRoutes(ctx));
+
+  // Everything below needs a logged-in user.
+  const authed = Router();
+  authed.use(requireAuth(config));
+  authed.use(meRoutes(ctx));
+  authed.use(moodRoutes(ctx));
+  authed.use(who5Routes(ctx));
+  authed.use(copingRoutes(ctx));
+  authed.use(consentRoutes(ctx));
+  authed.use('/admin', requireAdmin);
+  authed.use(adminRoutes(ctx));
+  api.use(authed);
+
+  app.use('/api', api);
+
+  app.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint tidak ditemukan.')));
+  app.use(errorHandler);
+  return app;
+}

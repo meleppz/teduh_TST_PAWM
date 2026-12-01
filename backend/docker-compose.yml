@@ -10,7 +10,8 @@ services:
     environment:
       DB_PATH: /app/data/teduh.db
     volumes:
-      - ./data:/app/data
+      # A named volume keeps the ownership set in the image, so the non-root user can write.
+      - teduh-data:/app/data
     mem_limit: 256m
     cpus: 0.5
     # No "ports": the database and the service are only reachable through the gateway.
@@ -35,3 +36,7 @@ services:
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
     mem_limit: 128m
     cpus: 0.25
+
+volumes:
+  # The database. "docker compose down" keeps it; "docker compose down -v" deletes it.
+  teduh-data:

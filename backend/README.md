@@ -3,7 +3,7 @@
 Microservice inti **Teduh**, aplikasi refleksi mood untuk mahasiswa. Layanan ini menyimpan check-in mood, hasil WHO-5, riwayat coping, dan izin berbagi data, serta menyediakan **API untuk kelompok lain** (ringkasan wellbeing per pengguna dan indeks agregat anonim).
 
 - Tugas Besar TST × PWAM, Tugas 2 (microservice di STB).
-- URL publik: `https://namakelompok.stei.fun/api` (ganti dengan nama kelompok; `.stei.site` untuk K02).
+- URL publik: `https://teduh.stei.site/api` (kelas K02).
 - Dokumentasi interaktif (Swagger UI): `/api/docs`. Kontrak OpenAPI: [`openapi.yaml`](openapi.yaml) atau `/api/openapi.yaml`.
 - Semua data di layanan ini adalah **data uji**.
 
@@ -14,7 +14,7 @@ Aplikasi mobile (Expo) ──JWT──┐
 Kelompok lain ──X-API-Key─────┤
                               ▼
         Cloudflare Tunnel ──► gateway (Nginx, rate limit) ──► core-service (Express) ──► SQLite
-        namakelompok.stei.fun    :80                            :3000                    /app/data
+        teduh.stei.site    :80                            :3000                    /app/data
 ```
 
 | Kontainer | Fungsi | Batas |
@@ -23,7 +23,26 @@ Kelompok lain ──X-API-Key─────┤
 | `gateway` | Nginx: rate limit per alamat klien, meneruskan `/api/` | 64 MB, 0,25 CPU |
 | `tunnel` | `cloudflared`: membuka layanan ke internet tanpa membuka port | 128 MB, 0,25 CPU |
 
-Database tidak punya port yang terbuka. Hanya `core-service` yang membacanya, lewat volume `./data`.
+Database tidak punya port yang terbuka. Hanya `core-service` yang membacanya, lewat volume Docker `teduh-data`.
+
+## API luar: Google Gemini
+
+Endpoint `POST /coping/assist` meneruskan cerita pendek pengguna ke Gemini (Interactions API) untuk memilih **satu teknik dari katalog**. Urutan pengamannya:
+
+1. Wajib ada persetujuan dan konfirmasi usia 18+.
+2. Cek kata krisis. Jika cocok, teks tidak dikirim ke AI dan aplikasi membuka bantuan krisis.
+3. Batas 5 permintaan per menit dan 30 per hari untuk tiap pengguna.
+4. Gemini dibatasi skema JSON: hanya bisa memilih teknik dari katalog, plus tanda risiko.
+5. Kalimat yang menyebut obat atau diagnosis diganti dengan kalimat aman.
+6. Jika Gemini gagal, lambat (9 detik), atau kuota habis, dipakai rekomendasi biasa.
+
+Teks cerita tidak disimpan di database dan tidak masuk log (`store: false` dikirim ke Gemini).
+
+**Cara menyalakan:** buat API key di Google AI Studio, isi `GEMINI_API_KEY` di `.env`, lalu jalankan `npm run check:gemini`.
+
+**Batas free tier (ketentuan Gemini API):** isi yang dikirim bisa dipakai Google dan dibaca peninjau, jadi **hanya cerita rekaan** yang dipakai saat menguji dan demo. Pengguna harus 18 tahun ke atas, dan layanan tidak boleh dipakai untuk saran medis.
+
+---
 
 **Stack:** Node.js 22, Express 5, SQLite bawaan Node (`node:sqlite`, tanpa modul native), `zod` untuk validasi, `jsonwebtoken` dan `bcryptjs` untuk autentikasi, `helmet`, `express-rate-limit`, Swagger UI.
 
@@ -57,6 +76,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET /coping/techniques` | JWT | Katalog teknik coping |
 | `POST /coping/sessions` | JWT | Catat sesi (yang dibatalkan tidak dihitung) |
 | `GET /coping/recommendations?emotion=` | JWT | Teknik diurutkan menurut efektivitas bagi pengguna |
+| `POST /coping/assist` | JWT | Cerita singkat, dapat saran satu teknik (memakai Gemini) |
 | `GET /consents`, `PUT/DELETE /consents/{group}` | JWT | Beri atau cabut izin kelompok membaca ringkasan |
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |
 | `GET /partner/users/{userId}/wellbeing-summary` | `X-API-Key` | Ringkasan wellbeing (hanya bila ada consent) |
@@ -85,7 +105,7 @@ Bentuk error selalu `{ "error": { "code", "message", "details" } }`.
 ### Contoh request
 
 ```bash
-BASE=https://namakelompok.stei.fun/api
+BASE=https://teduh.stei.site/api
 
 # 1. Cek layanan
 curl $BASE/health
@@ -123,7 +143,8 @@ npm install
 cp .env.example .env      # isi JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm run seed              # membuat admin dan akun uji dengan data uji
 npm run dev               # http://localhost:3000/api/docs
-npm test                  # 27 tes: auth, mood, WHO-5, coping, API key, consent, rate limit
+npm test                  # 43 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
+npm run check:gemini      # uji API key Gemini dengan satu cerita rekaan
 ```
 
 ## Deploy di STB
@@ -132,9 +153,9 @@ Hanya kontainer microservice yang berjalan di STB. Jangan jalankan frontend, bui
 
 1. Di STB: `git clone` repositori ini, lalu `cd backend`.
 2. `cp .env.example .env` dan isi nilainya. `JWT_SECRET` harus panjang dan acak. `.env` tidak boleh di-commit.
-3. Anggota A membuat tunnel di dashboard Cloudflare: public hostname `namakelompok.stei.fun`, type HTTP, URL `gateway:80`. Salin token tunnel ke `TUNNEL_TOKEN` di `.env`.
+3. Anggota A membuat tunnel di dashboard Cloudflare: public hostname `teduh.stei.site`, type HTTP, URL `gateway:80`. Salin token tunnel ke `TUNNEL_TOKEN` di `.env`.
 4. `docker compose up -d --build`
-5. Periksa: `docker compose logs tunnel | tail -3` lalu `curl https://namakelompok.stei.fun/api/health`.
+5. Periksa: `docker compose logs tunnel | tail -3` lalu `curl https://teduh.stei.site/api/health`.
 6. Buat admin dan akun uji: `docker compose exec core-service node --experimental-sqlite --disable-warning=ExperimentalWarning src/seed.js`
 7. Terbitkan API key untuk tiap kelompok lewat `POST /admin/api-keys` (token admin), lalu catat di API Registry.
 
@@ -172,7 +193,7 @@ Isi tabel ini bersama kelompok yang memakai API Teduh, dan salin ke README merek
 ```text
 backend/
   src/                 kode: app.js, db.js, auth.js, routes/, utils/
-  test/api.test.js     27 tes API
+  test/                43 tes API (api.test.js, assist.test.js)
   openapi.yaml         kontrak API
   Dockerfile  docker-compose.yml  nginx/default.conf
   scripts/backup.sh    backup database

@@ -9,14 +9,13 @@ import { Mascot } from '@/components/Mascot';
 import { TabHeader } from '@/components/ScreenHeader';
 import { MoodColors, Palette, Radius, Tones, Type } from '@/constants/theme';
 import { MOOD_HEADLINES, MOODS } from '@/data/labels';
+import { useAuth } from '@/context/AuthContext';
 import { mascotForMood } from '@/data/mascot';
 import { useHomeData } from '@/hooks/use-home-data';
 import { formatDateId, formatTimeId, partOfDay } from '@/utils/date';
 
-// No account yet in the offline version; replace with the profile name later.
-const DISPLAY_NAME = 'Nara';
-
 export default function BerandaScreen() {
+  const { displayName } = useAuth();
   const { loading, todayEntry, activeDays, who5Due, showSupport } = useHomeData();
   const now = new Date();
 
@@ -39,7 +38,7 @@ export default function BerandaScreen() {
             <View style={styles.heroText}>
               <Text style={Type.body}>{formatDateId(now)}</Text>
               <Text accessibilityRole="header" style={Type.title}>
-                {`Selamat ${partOfDay(now)}, ${DISPLAY_NAME}`}
+                {`Selamat ${partOfDay(now)}${displayName ? `, ${displayName}` : ''}`}
               </Text>
             </View>
             <Mascot name={face} width={92} />

@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { Palette } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { configureNotifications } from '@/services/reminderService';
 
 SplashScreen.preventAutoHideAsync();
@@ -22,21 +23,64 @@ export default function RootLayout() {
     QanelasSoft_ExtraBold: require('@/assets/fonts/QanelasSoft-ExtraBold.otf'),
   });
 
-  useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
-
   if (!loaded && !error) return null;
 
   return (
-    <>
+    <AuthProvider>
       <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: Palette.background },
-        }}
-      />
-    </>
+      <Navigator />
+    </AuthProvider>
+  );
+}
+
+/**
+ * Chooses what the user can reach. Without a session only the login and register screens exist;
+ * with a session (or as a guest) only the app screens exist. Expo Router redirects by itself
+ * when the answer changes, for example right after logging in or out.
+ */
+function Navigator() {
+  const { status } = useAuth();
+  const ready = status !== 'loading';
+  const signedOut = status === 'signedOut';
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: Palette.background },
+      }}>
+      <Stack.Protected guard={!signedOut}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="checkin" />
+        <Stack.Screen name="checkin/[id]" />
+        <Stack.Screen name="checkin/[id]/edit" />
+        <Stack.Screen name="checkin/[id]/hapus" />
+        <Stack.Screen name="coping/[id]" />
+        <Stack.Screen name="coping/cerita" />
+        <Stack.Screen name="who5" />
+        <Stack.Screen name="who5/isi" />
+        <Stack.Screen name="who5/hasil" />
+        <Stack.Screen name="jurnal" />
+        <Stack.Screen name="jurnal/[id]" />
+        <Stack.Screen name="pengingat" />
+        <Stack.Screen name="pengingat/waktu" />
+        <Stack.Screen name="privasi" />
+        <Stack.Screen name="privasi/hapus" />
+        <Stack.Screen name="privasi/terhapus" />
+        <Stack.Screen name="krisis" />
+        <Stack.Screen name="wawasan" />
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedOut}>
+        <Stack.Screen name="masuk" />
+        <Stack.Screen name="daftar" />
+      </Stack.Protected>
+    </Stack>
   );
 }

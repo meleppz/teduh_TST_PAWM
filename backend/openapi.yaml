@@ -16,44 +16,59 @@ info:
 
     Data di layanan ini adalah **data uji**. Jangan kirim data pribadi asli.
 servers:
-  - url: https://namakelompok.stei.fun/api
-    description: Produksi di STB (ganti dengan nama kelompok, `.stei.site` untuk K02)
-  - url: http://localhost:8080/api
-    description: Lokal lewat gateway Nginx
+  - url: /api
+    description: Server yang sedang menampilkan dokumentasi ini
   - url: http://localhost:3000/api
     description: Lokal tanpa gateway
 tags:
-  - { name: Sistem }
-  - { name: Autentikasi }
-  - { name: Akun }
-  - { name: Check-in mood }
-  - { name: WHO-5 }
-  - { name: Coping }
-  - { name: Izin berbagi data }
-  - { name: Admin }
-  - { name: API kelompok lain }
-
+  - name: Sistem
+    description: Status kesehatan layanan.
+  - name: Autentikasi
+    description: Registrasi dan login. Token JWT dari sini dipakai di tombol **Authorize**.
+  - name: Akun
+    description: Profil dan penghapusan akun beserta seluruh datanya.
+  - name: Check-in mood
+    description: "Pencatatan mood harian: skor, energi, emosi, dan konteks."
+  - name: WHO-5
+    description: Indeks kesejahteraan WHO-5, diisi paling sering sekali per 14 hari.
+  - name: Coping
+    description: Katalog latihan, pencatatan sesi, rekomendasi, dan saran berbantuan AI.
+  - name: Izin berbagi data
+    description: Pengguna menentukan kelompok mana yang boleh membaca ringkasannya.
+  - name: Admin
+    description: Penerbitan dan pencabutan API key (khusus peran admin).
+  - name: API kelompok lain
+    description: Untuk integrasi server ke server, dilindungi `X-API-Key`, maksimal 60 permintaan per menit.
 paths:
   /health:
     get:
-      tags: [Sistem]
+      tags:
+        - Sistem
       summary: Cek layanan hidup
       security: []
       responses:
-        '200':
+        "200":
           description: Layanan hidup
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  status: { type: string, example: ok }
-                  service: { type: string, example: teduh-core }
-                  time: { type: string, format: date-time }
-
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: teduh-core
+                  time:
+                    type: string
+                    format: date-time
+      operationId: getHealth
+      description: Memeriksa layanan dan koneksi database.
   /auth/register:
     post:
-      tags: [Autentikasi]
+      tags:
+        - Autentikasi
       summary: Daftar akun
       security: []
       requestBody:
@@ -62,19 +77,51 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password]
+              required:
+                - email
+                - password
               properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 8, maxLength: 72 }
-                displayName: { type: string, maxLength: 40 }
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                displayName:
+                  type: string
+                  maxLength: 40
+            example:
+              email: nara@contoh.id
+              password: KataSandi123
+              displayName: Nara
       responses:
-        '201': { description: Akun dibuat, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { description: Email sudah terdaftar (`EMAIL_TAKEN`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-
+        "201":
+          description: Akun dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: Email sudah terdaftar (`EMAIL_TAKEN`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: EMAIL_TAKEN
+                  message: Email ini sudah terdaftar.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postAuthRegister
+      description: Membuat akun pengguna baru dan mengembalikan token akses.
   /auth/login:
     post:
-      tags: [Autentikasi]
+      tags:
+        - Autentikasi
       summary: Masuk dan dapatkan token JWT
       security: []
       requestBody:
@@ -83,244 +130,620 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password]
+              required:
+                - email
+                - password
               properties:
-                email: { type: string, format: email }
-                password: { type: string }
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+            example:
+              email: uji@teduh.example
+              password: kata-sandi-akun-uji
       responses:
-        '200': { description: Berhasil, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+        "200":
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postAuthLogin
+      description: Memvalidasi kredensial dan mengembalikan token akses. Email salah dan kata sandi salah dijawab sama.
   /me:
     get:
-      tags: [Akun]
+      tags:
+        - Akun
       summary: Profil akun yang sedang masuk
       responses:
-        '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Profil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getMe
+      description: Mengembalikan profil pengguna yang sedang terautentikasi.
     delete:
-      tags: [Akun]
+      tags:
+        - Akun
       summary: Hapus akun beserta seluruh datanya
       description: Menghapus check-in, WHO-5, sesi coping, dan izin milik pengguna (FR-06).
       responses:
-        '204': { description: Akun dan data terhapus }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+        "204":
+          description: Akun dan data terhapus
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: deleteMe
   /mood-entries:
     post:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Simpan check-in
-      description: >
+      description: |
         `recordedAt` opsional, dipakai aplikasi saat mengirim check-in yang dibuat offline.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MoodEntryInput' }
+            schema:
+              $ref: "#/components/schemas/MoodEntryInput"
       responses:
-        '201': { description: Tersimpan, content: { application/json: { schema: { $ref: '#/components/schemas/MoodEntry' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        "201":
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodEntry"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postMoodEntries
     get:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Daftar check-in milik sendiri (terbaru dulu)
       parameters:
-        - { name: from, in: query, schema: { type: string, format: date }, description: Hari awal (YYYY-MM-DD) }
-        - { name: to, in: query, schema: { type: string, format: date }, description: Hari akhir (YYYY-MM-DD) }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Hari awal (YYYY-MM-DD)
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Hari akhir (YYYY-MM-DD)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
       responses:
-        '200': { description: Daftar, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/MoodEntry' } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+        "200":
+          description: Daftar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MoodEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getMoodEntries
+      description: Mengambil check-in milik pengguna, diurutkan dari yang terbaru.
   /mood-entries/daily-averages:
     get:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Rata-rata mood harian 7 atau 30 hari terakhir
       parameters:
-        - { name: days, in: query, schema: { type: integer, enum: [7, 30], default: 7 } }
+        - name: days
+          in: query
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+            default: 7
       responses:
-        '200':
+        "200":
           description: Rata-rata per hari yang punya check-in
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  days: { type: integer, example: 7 }
+                  days:
+                    type: integer
+                    example: 7
                   averages:
                     type: array
                     items:
                       type: object
                       properties:
-                        day: { type: string, format: date }
-                        average: { type: number, example: 3.5 }
-                        entries: { type: integer, example: 2 }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
+                        day:
+                          type: string
+                          format: date
+                        average:
+                          type: number
+                          example: 3.5
+                        entries:
+                          type: integer
+                          example: 2
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getMoodEntriesDailyAverages
+      description: Rata-rata mood per hari untuk 7 atau 30 hari terakhir. Hanya hari yang punya check-in yang muncul.
   /mood-entries/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
     get:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Satu check-in
       responses:
-        '200': { description: Check-in, content: { application/json: { schema: { $ref: '#/components/schemas/MoodEntry' } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "200":
+          description: Check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getMoodEntriesId
+      description: Mengambil satu check-in milik pengguna.
     patch:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Ubah check-in hari ini
       description: Hanya check-in pada hari yang sama yang bisa diubah (`ENTRY_LOCKED` bila bukan).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MoodEntryUpdate' }
+            schema:
+              $ref: "#/components/schemas/MoodEntryUpdate"
+            example:
+              mood: 3
+              emotions:
+                - Tenang
       responses:
-        '200': { description: Diubah, content: { application/json: { schema: { $ref: '#/components/schemas/MoodEntry' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: Bukan check-in hari ini (`ENTRY_LOCKED`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        "200":
+          description: Diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodEntry"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Bukan check-in hari ini (`ENTRY_LOCKED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: ENTRY_LOCKED
+                  message: Check-in hanya bisa diubah atau dihapus pada hari yang sama.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: patchMoodEntriesId
     delete:
-      tags: [Check-in mood]
+      tags:
+        - Check-in mood
       summary: Hapus check-in hari ini
       responses:
-        '204': { description: Terhapus }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: Bukan check-in hari ini (`ENTRY_LOCKED`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-
+        "204":
+          description: Terhapus
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Bukan check-in hari ini (`ENTRY_LOCKED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: ENTRY_LOCKED
+                  message: Check-in hanya bisa diubah atau dihapus pada hari yang sama.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: deleteMoodEntriesId
+      description: Menghapus check-in. Hanya boleh pada hari yang sama dengan pencatatannya.
   /who5/status:
     get:
-      tags: [WHO-5]
+      tags:
+        - WHO-5
       summary: Apakah WHO-5 bisa diisi sekarang
       responses:
-        '200':
+        "200":
           description: Status
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  due: { type: boolean }
-                  nextAvailableAt: { type: string, format: date-time, nullable: true }
-                  latest: { allOf: [{ $ref: '#/components/schemas/Who5Assessment' }], nullable: true }
-
+                  due:
+                    type: boolean
+                  nextAvailableAt:
+                    type: string
+                    format: date-time
+                    nullable: true
+                  latest:
+                    allOf:
+                      - $ref: "#/components/schemas/Who5Assessment"
+                    nullable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getWho5Status
+      description: Menyatakan apakah WHO-5 sudah bisa diisi, kapan terbuka lagi, dan hasil terakhir.
   /who5:
     get:
-      tags: [WHO-5]
+      tags:
+        - WHO-5
       summary: Riwayat skor WHO-5 (terbaru dulu)
       responses:
-        '200': { description: Daftar, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Who5Assessment' } } } } }
+        "200":
+          description: Daftar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Who5Assessment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getWho5
+      description: Mengambil riwayat skor WHO-5 milik pengguna.
     post:
-      tags: [WHO-5]
+      tags:
+        - WHO-5
       summary: Kirim jawaban WHO-5
       description: >
-        Lima jawaban 0 sampai 5. Skor = jumlah × 4 (0 sampai 100). Hanya satu kali per 14 hari.
-        `wellbeingLow` bernilai true bila skor ≤ 50.
+        Lima jawaban 0 sampai 5. Skor = jumlah × 4 (0 sampai 100). Hanya satu kali per 14 hari. `wellbeingLow`
+        bernilai true bila skor ≤ 50.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [answers]
+              required:
+                - answers
               properties:
                 answers:
                   type: array
                   minItems: 5
                   maxItems: 5
-                  items: { type: integer, minimum: 0, maximum: 5 }
-                  example: [3, 4, 2, 3, 3]
+                  items:
+                    type: integer
+                    minimum: 0
+                    maximum: 5
+                  example:
+                    - 3
+                    - 4
+                    - 2
+                    - 3
+                    - 3
+            example:
+              answers:
+                - 3
+                - 4
+                - 2
+                - 3
+                - 3
       responses:
-        '201':
+        "201":
           description: Tersimpan
           content:
             application/json:
               schema:
                 allOf:
-                  - { $ref: '#/components/schemas/Who5Assessment' }
+                  - $ref: "#/components/schemas/Who5Assessment"
                   - type: object
                     properties:
-                      wellbeingLow: { type: boolean }
-                      nextAvailableAt: { type: string, format: date-time }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { description: Belum 14 hari (`WHO5_NOT_DUE`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-
+                      wellbeingLow:
+                        type: boolean
+                      nextAvailableAt:
+                        type: string
+                        format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Belum 14 hari (`WHO5_NOT_DUE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: WHO5_NOT_DUE
+                  message: WHO-5 baru bisa diisi lagi setelah 14 hari.
+                  details:
+                    nextAvailableAt: 2026-12-15T09:00:00.000Z
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postWho5
   /coping/techniques:
     get:
-      tags: [Coping]
+      tags:
+        - Coping
       summary: Katalog teknik coping
       responses:
-        '200': { description: Katalog, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CopingTechnique' } } } } }
-
+        "200":
+          description: Katalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CopingTechnique"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getCopingTechniques
+      description: Mengambil katalog latihan coping beserta durasinya.
   /coping/sessions:
     post:
-      tags: [Coping]
+      tags:
+        - Coping
       summary: Catat sesi coping
       description: >
-        Sesi selesai wajib punya `moodAfter` dan memengaruhi rekomendasi. Sesi yang dibatalkan
-        (`completed: false`) disimpan tetapi tidak memengaruhi efektivitas.
+        Sesi selesai wajib punya `moodAfter` dan memengaruhi rekomendasi. Sesi yang dibatalkan (`completed:
+        false`) disimpan tetapi tidak memengaruhi efektivitas.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [techniqueId, moodBefore, completed]
+              required:
+                - techniqueId
+                - moodBefore
+                - completed
               properties:
-                techniqueId: { type: string, example: napas-478 }
-                emotion: { type: string, example: Cemas }
-                moodBefore: { type: integer, minimum: 1, maximum: 5 }
-                moodAfter: { type: integer, minimum: 1, maximum: 5, nullable: true }
-                completed: { type: boolean }
+                techniqueId:
+                  type: string
+                  example: napas-478
+                emotion:
+                  type: string
+                  example: Cemas
+                moodBefore:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                moodAfter:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  nullable: true
+                completed:
+                  type: boolean
+            example:
+              techniqueId: napas-478
+              emotion: Cemas
+              moodBefore: 2
+              moodAfter: 3
+              completed: true
       responses:
-        '201':
+        "201":
           description: Tersimpan
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  id: { type: integer }
-                  techniqueId: { type: string }
-                  completed: { type: boolean }
-                  createdAt: { type: string, format: date-time }
-                  moodChange: { type: integer, nullable: true }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+                  id:
+                    type: integer
+                  techniqueId:
+                    type: string
+                  completed:
+                    type: boolean
+                  createdAt:
+                    type: string
+                    format: date-time
+                  moodChange:
+                    type: integer
+                    nullable: true
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postCopingSessions
   /coping/recommendations:
     get:
-      tags: [Coping]
+      tags:
+        - Coping
       summary: Teknik diurutkan menurut efektivitas bagi pengguna untuk satu emosi
       parameters:
-        - { name: emotion, in: query, schema: { type: string }, example: Cemas }
+        - name: emotion
+          in: query
+          schema:
+            type: string
+          example: Cemas
       responses:
-        '200':
+        "200":
           description: Urutan rekomendasi (urutan bawaan katalog bila belum ada riwayat)
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  emotion: { type: string, nullable: true }
-                  sessionCount: { type: integer }
+                  emotion:
+                    type: string
+                    nullable: true
+                  sessionCount:
+                    type: integer
                   techniques:
                     type: array
                     items:
                       allOf:
-                        - { $ref: '#/components/schemas/CopingTechnique' }
+                        - $ref: "#/components/schemas/CopingTechnique"
                         - type: object
                           properties:
-                            sessions: { type: integer }
-                            averageMoodChange: { type: number, nullable: true }
+                            sessions:
+                              type: integer
+                            averageMoodChange:
+                              type: number
+                              nullable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getCopingRecommendations
+      description: Mengurutkan latihan menurut rata-rata kenaikan mood pengguna untuk satu emosi. Tanpa riwayat,
+        dipakai urutan katalog.
+  /coping/assist:
+    post:
+      tags:
+        - Coping
+      summary: Cerita singkat, dapat satu saran latihan (memakai Gemini)
+      description: >
+        Teks diteruskan ke **Google Gemini** untuk memilih satu teknik dari katalog. Tidak disimpan dan
 
+        tidak dicatat di log. Bukan konseling atau diagnosis.
+
+
+        - `consent` dan `adult` wajib `true` (khusus 18 tahun ke atas).
+
+        - Bila teks menunjukkan risiko menyakiti diri, respons `{ "kind": "crisis" }` dan teks **tidak**
+        dikirim ke AI.
+
+        - Bila AI tidak tersedia, `source` bernilai `fallback` (rekomendasi biasa).
+
+        - Ada batas per pengguna: 5 per menit dan 30 per hari.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+                - consent
+                - adult
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  example: Besok presentasi dan aku deg-degan.
+                emotion:
+                  type: string
+                  example: Cemas
+                consent:
+                  type: boolean
+                  enum:
+                    - true
+                adult:
+                  type: boolean
+                  enum:
+                    - true
+            example:
+              text: Besok presentasi dan aku deg-degan.
+              emotion: Cemas
+              consent: true
+              adult: true
+      responses:
+        "200":
+          description: Saran latihan, atau arahan ke bantuan krisis
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - kind
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - suggestion
+                      - crisis
+                  source:
+                    type: string
+                    enum:
+                      - ai
+                      - fallback
+                  technique:
+                    $ref: "#/components/schemas/CopingTechnique"
+                  message:
+                    type: string
+                  reason:
+                    type: string
+        "400":
+          description: Data tidak valid atau `CONSENT_REQUIRED`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: CONSENT_REQUIRED
+                  message: Fitur ini perlu persetujuanmu dan hanya untuk usia 18 tahun ke atas.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postCopingAssist
   /consents:
     get:
-      tags: [Izin berbagi data]
+      tags:
+        - Izin berbagi data
       summary: Kelompok yang sedang diberi izin
       responses:
-        '200':
+        "200":
           description: Daftar izin aktif
           content:
             application/json:
@@ -329,43 +752,101 @@ paths:
                 items:
                   type: object
                   properties:
-                    group: { type: string, example: sehatdekat }
-                    grantedAt: { type: string, format: date-time }
-
+                    group:
+                      type: string
+                      example: sehatdekat
+                    grantedAt:
+                      type: string
+                      format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getConsents
+      description: Mengambil daftar kelompok yang sedang diberi izin.
   /consents/{group}:
     parameters:
-      - { name: group, in: path, required: true, schema: { type: string, example: sehatdekat } }
+      - name: group
+        in: path
+        required: true
+        schema:
+          type: string
+          example: sehatdekat
     put:
-      tags: [Izin berbagi data]
+      tags:
+        - Izin berbagi data
       summary: Beri izin kepada satu kelompok membaca ringkasan wellbeing
       responses:
-        '200':
+        "200":
           description: Izin diberikan
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  group: { type: string }
-                  granted: { type: boolean }
-                  grantedAt: { type: string, format: date-time }
-        '404': { description: Kelompok belum terdaftar, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+                  group:
+                    type: string
+                  granted:
+                    type: boolean
+                  grantedAt:
+                    type: string
+                    format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Kelompok belum terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Kelompok ini belum terdaftar.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: putConsentsGroup
+      description: Memberi izin kepada satu kelompok terdaftar untuk membaca ringkasan wellbeing.
     delete:
-      tags: [Izin berbagi data]
+      tags:
+        - Izin berbagi data
       summary: Cabut izin
       responses:
-        '204': { description: Izin dicabut }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+        "204":
+          description: Izin dicabut
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: deleteConsentsGroup
+      description: Mencabut izin. Setelah itu kelompok tersebut mendapat 403.
   /admin/api-keys:
     get:
-      tags: [Admin]
+      tags:
+        - Admin
       summary: Daftar API key (tanpa nilai key)
       responses:
-        '200': { description: Daftar, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ApiKeyInfo' } } } } }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        "200":
+          description: Daftar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApiKeyInfo"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getAdminApiKeys
+      description: Daftar key yang pernah diterbitkan beserta statusnya. Nilai key tidak pernah ditampilkan lagi.
     post:
-      tags: [Admin]
+      tags:
+        - Admin
       summary: Terbitkan API key untuk satu kelompok
       description: Nilai key hanya tampil sekali di respons ini. Yang tersimpan hanya hash-nya.
       requestBody:
@@ -374,68 +855,137 @@ paths:
           application/json:
             schema:
               type: object
-              required: [group]
+              required:
+                - group
               properties:
-                group: { type: string, example: sehatdekat, description: 'Huruf kecil, angka, "-", 3 sampai 20 karakter' }
+                group:
+                  type: string
+                  example: sehatdekat
+                  description: Huruf kecil, angka, "-", 3 sampai 20 karakter
+            example:
+              group: sehatdekat
       responses:
-        '201':
+        "201":
           description: Key dibuat
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  id: { type: string, format: uuid }
-                  group: { type: string }
-                  apiKey: { type: string, example: tdh_0123456789abcdef0123456789abcdef0123456789abcdef }
-                  createdAt: { type: string, format: date-time }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
+                  id:
+                    type: string
+                    format: uuid
+                  group:
+                    type: string
+                  apiKey:
+                    type: string
+                    example: tdh_0123456789abcdef0123456789abcdef0123456789abcdef
+                  createdAt:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: postAdminApiKeys
   /admin/api-keys/{id}:
     delete:
-      tags: [Admin]
+      tags:
+        - Admin
       summary: Cabut API key
       parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
-        '204': { description: Key dicabut }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+        "204":
+          description: Key dicabut
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: deleteAdminApiKeysId
+      description: Mencabut key. Permintaan berikutnya dengan key itu dijawab 401.
   /partner/users/{userId}/wellbeing-summary:
     get:
-      tags: [API kelompok lain]
+      tags:
+        - API kelompok lain
       summary: Ringkasan wellbeing seorang pengguna
       description: >
-        Hanya untuk pengguna yang sudah memberi izin kepada kelompokmu. Pengguna yang tidak ada dan
-        pengguna tanpa izin mendapat respons 403 yang sama.
+        Hanya untuk pengguna yang sudah memberi izin kepada kelompokmu. Pengguna yang tidak ada dan pengguna
+        tanpa izin mendapat respons 403 yang sama.
       security:
         - ApiKeyAuth: []
       parameters:
-        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
-        '200': { description: Ringkasan, content: { application/json: { schema: { $ref: '#/components/schemas/WellbeingSummary' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: Tidak ada izin aktif (`CONSENT_REQUIRED`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { $ref: '#/components/responses/RateLimited' }
-
+        "200":
+          description: Ringkasan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WellbeingSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Tidak ada izin aktif (`CONSENT_REQUIRED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: CONSENT_REQUIRED
+                  message: Pengguna belum memberi izin kepada kelompokmu.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getPartnerUsersUserIdWellbeingSummary
   /partner/wellbeing-index:
     get:
-      tags: [API kelompok lain]
+      tags:
+        - API kelompok lain
       summary: Indeks wellbeing agregat anonim
       description: >
-        Rata-rata seluruh pengguna. Bila kurang dari 5 pengguna punya data pada periode itu,
-        `available` bernilai false dan angkanya null.
+        Rata-rata seluruh pengguna. Bila kurang dari 5 pengguna punya data pada periode itu, `available`
+        bernilai false dan angkanya null.
       security:
         - ApiKeyAuth: []
       parameters:
-        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
       responses:
-        '200': { description: Indeks, content: { application/json: { schema: { $ref: '#/components/schemas/WellbeingIndex' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '429': { $ref: '#/components/responses/RateLimited' }
-
+        "200":
+          description: Indeks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WellbeingIndex"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getPartnerWellbeingIndex
 components:
   securitySchemes:
     BearerAuth:
@@ -447,11 +997,59 @@ components:
       in: header
       name: X-API-Key
   responses:
-    ValidationError: { description: Data tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    Unauthorized: { description: Belum login atau key salah, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    Forbidden: { description: Tidak punya izin, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    NotFound: { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    RateLimited: { description: Terlalu sering memanggil (`RATE_LIMITED`), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    ValidationError:
+      description: Data tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Data yang dikirim belum sesuai.
+              details:
+                - field: mood
+                  message: Skor harus 1 sampai 5.
+    Unauthorized:
+      description: Belum login atau key salah
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Autentikasi diperlukan.
+    Forbidden:
+      description: Tidak punya izin
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: ADMIN_ONLY
+              message: Hanya admin yang boleh mengakses ini.
+    NotFound:
+      description: Tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: NOT_FOUND
+              message: Data tidak ditemukan.
+    RateLimited:
+      description: Terlalu sering memanggil (`RATE_LIMITED`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Terlalu banyak permintaan. Coba lagi sebentar.
   schemas:
     Error:
       type: object
@@ -459,96 +1057,272 @@ components:
         error:
           type: object
           properties:
-            code: { type: string, example: VALIDATION_ERROR }
-            message: { type: string }
-            details: { type: object, nullable: true }
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+            details:
+              description: Keterangan tambahan, misalnya daftar kolom yang salah.
+              nullable: true
     User:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        email: { type: string, format: email }
-        displayName: { type: string }
-        role: { type: string, enum: [user, admin] }
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        role:
+          type: string
+          enum:
+            - user
+            - admin
+      example:
+        id: 3f6c1b0e-5d2a-4c7e-9a51-0b8f2f4d9a11
+        email: uji@teduh.example
+        displayName: Akun Uji
+        role: user
     AuthResponse:
       type: object
       properties:
-        token: { type: string }
-        user: { $ref: '#/components/schemas/User' }
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      example:
+        token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user:
+          id: 3f6c1b0e-5d2a-4c7e-9a51-0b8f2f4d9a11
+          email: uji@teduh.example
+          displayName: Akun Uji
+          role: user
     MoodEntryInput:
       type: object
-      required: [mood]
+      required:
+        - mood
       properties:
-        mood: { type: integer, minimum: 1, maximum: 5 }
-        energy: { type: integer, minimum: 1, maximum: 5, nullable: true }
+        mood:
+          type: integer
+          minimum: 1
+          maximum: 5
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
         emotions:
           type: array
-          items: { type: string, enum: [Senang, Tenang, Bersyukur, Cemas, Sedih, Marah, Lelah, Kesepian, Stres] }
+          items:
+            type: string
+            enum:
+              - Senang
+              - Tenang
+              - Bersyukur
+              - Cemas
+              - Sedih
+              - Marah
+              - Lelah
+              - Kesepian
+              - Stres
         contexts:
           type: array
-          items: { type: string, enum: [Kuliah, Tugas, Keluarga, Teman, Tidur, Kesehatan, Keuangan] }
-        recordedAt: { type: string, format: date-time }
+          items:
+            type: string
+            enum:
+              - Kuliah
+              - Tugas
+              - Keluarga
+              - Teman
+              - Tidur
+              - Kesehatan
+              - Keuangan
+        recordedAt:
+          type: string
+          format: date-time
       example:
         mood: 4
         energy: 3
-        emotions: [Tenang, Bersyukur]
-        contexts: [Teman]
+        emotions:
+          - Tenang
+          - Bersyukur
+        contexts:
+          - Teman
     MoodEntryUpdate:
       type: object
       description: Kirim minimal satu kolom.
       properties:
-        mood: { type: integer, minimum: 1, maximum: 5 }
-        energy: { type: integer, minimum: 1, maximum: 5, nullable: true }
-        emotions: { type: array, items: { type: string } }
-        contexts: { type: array, items: { type: string } }
+        mood:
+          type: integer
+          minimum: 1
+          maximum: 5
+        energy:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        emotions:
+          type: array
+          items:
+            type: string
+        contexts:
+          type: array
+          items:
+            type: string
     MoodEntry:
       type: object
       properties:
-        id: { type: integer }
-        mood: { type: integer }
-        energy: { type: integer, nullable: true }
-        emotions: { type: array, items: { type: string } }
-        contexts: { type: array, items: { type: string } }
-        day: { type: string, format: date }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        id:
+          type: integer
+        mood:
+          type: integer
+        energy:
+          type: integer
+          nullable: true
+        emotions:
+          type: array
+          items:
+            type: string
+        contexts:
+          type: array
+          items:
+            type: string
+        day:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: 12
+        mood: 4
+        energy: 3
+        emotions:
+          - Tenang
+          - Bersyukur
+        contexts:
+          - Teman
+        day: 2026-12-01
+        createdAt: 2026-12-01T09:20:00.000Z
+        updatedAt: 2026-12-01T09:20:00.000Z
     Who5Assessment:
       type: object
       properties:
-        id: { type: integer }
-        score: { type: integer, minimum: 0, maximum: 100 }
-        createdAt: { type: string, format: date-time }
-        low: { type: boolean, description: Skor ≤ 50 }
+        id:
+          type: integer
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        createdAt:
+          type: string
+          format: date-time
+        low:
+          type: boolean
+          description: Skor ≤ 50
+      example:
+        id: 3
+        score: 56
+        createdAt: 2026-12-01T09:00:00.000Z
+        low: false
     CopingTechnique:
       type: object
       properties:
-        id: { type: string, example: napas-478 }
-        name: { type: string, example: Napas 4–7–8 }
-        minutes: { type: integer }
-        description: { type: string }
-        kind: { type: string, enum: [guided, journal] }
+        id:
+          type: string
+          example: napas-478
+        name:
+          type: string
+          example: Napas 4–7–8
+        minutes:
+          type: integer
+        description:
+          type: string
+        kind:
+          type: string
+          enum:
+            - guided
+            - journal
+      example:
+        id: napas-478
+        name: Napas 4–7–8
+        minutes: 2
+        description: Memberi ruang untuk melambat. Ikuti senyamannya.
+        kind: guided
     ApiKeyInfo:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        group: { type: string }
-        keyPrefix: { type: string, example: tdh_0123 }
-        createdAt: { type: string, format: date-time }
-        revokedAt: { type: string, format: date-time, nullable: true }
+        id:
+          type: string
+          format: uuid
+        group:
+          type: string
+        keyPrefix:
+          type: string
+          example: tdh_0123
+        createdAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+      example:
+        id: 9b2f6c1a-1d3e-4f5a-8b7c-2e4d6f8a0b1c
+        group: sehatdekat
+        keyPrefix: tdh_0123
+        createdAt: 2026-12-01T09:00:00.000Z
+        revokedAt: null
     WellbeingSummary:
       type: object
       properties:
-        userId: { type: string, format: uuid }
-        averageMood7Days: { type: number, nullable: true, example: 3.4 }
-        latestWho5Score: { type: integer, nullable: true, example: 58 }
-        updatedAt: { type: string, format: date-time, nullable: true }
+        userId:
+          type: string
+          format: uuid
+        averageMood7Days:
+          type: number
+          nullable: true
+          example: 3.4
+        latestWho5Score:
+          type: integer
+          nullable: true
+          example: 58
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+      example:
+        userId: 3f6c1b0e-5d2a-4c7e-9a51-0b8f2f4d9a11
+        averageMood7Days: 3.4
+        latestWho5Score: 56
+        updatedAt: 2026-12-01T09:20:00.000Z
     WellbeingIndex:
       type: object
       properties:
-        periodDays: { type: integer }
-        available: { type: boolean }
-        users: { type: integer, nullable: true }
-        averageMood: { type: number, nullable: true }
-        averageWho5: { type: number, nullable: true }
-
+        periodDays:
+          type: integer
+        available:
+          type: boolean
+        users:
+          type: integer
+          nullable: true
+        averageMood:
+          type: number
+          nullable: true
+        averageWho5:
+          type: number
+          nullable: true
+      example:
+        periodDays: 30
+        available: true
+        users: 12
+        averageMood: 3.6
+        averageWho5: 58.2
 security:
   - BearerAuth: []

@@ -15,13 +15,46 @@ const sessionSchema = z.object({
   completed: z.boolean(),
 });
 
-const toTechnique = (row) => ({
+export const toTechnique = (row) => ({
   id: row.id,
   name: row.name,
   minutes: row.minutes,
   description: row.description,
   kind: row.kind,
 });
+
+/**
+ * Techniques with finished sessions for this emotion come first, best average mood gain first;
+ * the rest keep the catalogue order. Cancelled sessions do not count (UC-08).
+ */
+export function rankTechniques(db, userId, emotion) {
+  const techniques = db.prepare('SELECT * FROM coping_techniques ORDER BY sort_order').all();
+
+  const stats = new Map(
+    emotion
+      ? db
+          .prepare(
+            `SELECT technique_id, COUNT(*) AS total, AVG(mood_after - mood_before) AS gain
+               FROM coping_sessions
+              WHERE user_id = ? AND emotion = ? AND completed = 1 AND mood_after IS NOT NULL
+              GROUP BY technique_id`,
+          )
+          .all(userId, emotion)
+          .map((row) => [row.technique_id, row])
+      : [],
+  );
+
+  const ranked = [...techniques].sort((a, b) => {
+    const sa = stats.get(a.id);
+    const sb = stats.get(b.id);
+    if (sa && sb) return sb.gain - sa.gain || sb.total - sa.total || a.sort_order - b.sort_order;
+    if (sa) return -1;
+    if (sb) return 1;
+    return a.sort_order - b.sort_order;
+  });
+
+  return { ranked, stats };
+}
 
 /** Coping catalogue, sessions and personal recommendations (FR-25 to FR-28). */
 export function copingRoutes({ db }) {
@@ -59,36 +92,10 @@ export function copingRoutes({ db }) {
     });
   });
 
-  /**
-   * Techniques ranked for one emotion by the user's own results (FR-28): techniques with
-   * finished sessions come first, best average mood gain first; the rest keep catalogue order.
-   */
+  /** Techniques ranked for one emotion by the user's own results (FR-28). */
   router.get('/coping/recommendations', (req, res) => {
     const emotion = String(req.query.emotion ?? '').trim();
-    const techniques = db.prepare('SELECT * FROM coping_techniques ORDER BY sort_order').all();
-
-    const stats = new Map(
-      emotion
-        ? db
-            .prepare(
-              `SELECT technique_id, COUNT(*) AS total, AVG(mood_after - mood_before) AS gain
-                 FROM coping_sessions
-                WHERE user_id = ? AND emotion = ? AND completed = 1 AND mood_after IS NOT NULL
-                GROUP BY technique_id`,
-            )
-            .all(req.user.id, emotion)
-            .map((row) => [row.technique_id, row])
-        : [],
-    );
-
-    const ranked = [...techniques].sort((a, b) => {
-      const sa = stats.get(a.id);
-      const sb = stats.get(b.id);
-      if (sa && sb) return sb.gain - sa.gain || sb.total - sa.total || a.sort_order - b.sort_order;
-      if (sa) return -1;
-      if (sb) return 1;
-      return a.sort_order - b.sort_order;
-    });
+    const { ranked, stats } = rankTechniques(db, req.user.id, emotion);
 
     res.json({
       emotion: emotion || null,

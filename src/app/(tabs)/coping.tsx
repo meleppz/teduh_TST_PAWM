@@ -108,6 +108,16 @@ export default function CopingScreen() {
           ))}
         </View>
 
+        <InfoCard
+          tone="yellow"
+          title="Mau cerita sedikit?"
+          body="Tulis yang lagi kamu rasakan, lalu dapat saran satu latihan."
+          actionLabel="Mulai cerita"
+          onAction={() =>
+            router.push({ pathname: '/coping/cerita', params: emotion ? { emotion } : {} })
+          }
+        />
+
         <Text style={Type.bodyBold}>
           {personalised
             ? `Paling membantumu · dari ${recommendation.sessionCount} sesi`

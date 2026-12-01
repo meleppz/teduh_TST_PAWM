@@ -1,0 +1,175 @@
+/**
+ * Client for the Teduh microservice. It uses only `fetch`, so it can run anywhere.
+ * Every call has a timeout and ends in either data, an ApiError (the server answered with an
+ * error) or a NetworkError (no answer), so screens never have to guess what went wrong.
+ */
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  displayName: string;
+  role: 'user' | 'admin';
+};
+
+export type AuthResponse = { token: string; user: AuthUser };
+
+export type AssistResponse =
+  | { kind: 'crisis' }
+  | {
+      kind: 'suggestion';
+      /** "fallback" when the AI was not available and the normal ranking was used. */
+      source: 'ai' | 'fallback';
+      technique: { id: string; name: string; minutes: number; description: string; kind: 'guided' | 'journal' };
+      message: string;
+      reason: string;
+    };
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export class NetworkError extends Error {
+  /** TIMEOUT, NOT_CONFIGURED or OFFLINE. */
+  code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'NetworkError';
+    this.code = code;
+  }
+}
+
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  token?: string;
+  /** Overrides the client's timeout for a slower call. */
+  timeoutMs?: number;
+};
+
+export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeoutMs?: number } = {}) {
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const { method = 'GET', body, token } = options;
+    if (!baseUrl) {
+      throw new NetworkError('NOT_CONFIGURED', 'Alamat server belum diatur.');
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(baseUrl + path, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new NetworkError('TIMEOUT', 'Server tidak menjawab tepat waktu.');
+      }
+      throw new NetworkError('OFFLINE', error instanceof Error ? error.message : 'Tidak ada koneksi.');
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (response.status === 204) return undefined as T;
+
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      // A body that is not JSON (for example an error page from a proxy) is handled below.
+    }
+
+    if (!response.ok) {
+      const error = (payload as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
+      throw new ApiError(
+        response.status,
+        error?.code ?? 'UNKNOWN',
+        error?.message ?? `Server menjawab dengan status ${response.status}.`,
+        error?.details,
+      );
+    }
+    return payload as T;
+  }
+
+  return {
+    login: (email: string, password: string) =>
+      request<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } }),
+
+    register: (email: string, password: string, displayName: string) =>
+      request<AuthResponse>('/auth/register', { method: 'POST', body: { email, password, displayName } }),
+
+    me: (token: string) => request<AuthUser>('/me', { token }),
+
+    deleteAccount: (token: string) => request<void>('/me', { method: 'DELETE', token }),
+
+    /** Sends a short story to get one coping suggestion. Needs consent and age 18+. */
+    copingAssist: (token: string, story: { text: string; emotion: string }) =>
+      request<AssistResponse>('/coping/assist', {
+        method: 'POST',
+        token,
+        body: { ...story, consent: true, adult: true },
+        // The server itself waits up to 9 seconds for the AI.
+        timeoutMs: 15_000,
+      }),
+  };
+}
+
+export type FieldErrors = Partial<Record<'email' | 'password' | 'displayName', string>>;
+
+/** Turns any failure into a friendly Indonesian message, plus per-field messages for forms. */
+export function describeError(error: unknown): { message: string; fields: FieldErrors } {
+  if (error instanceof NetworkError) {
+    if (error.code === 'NOT_CONFIGURED') {
+      return { message: 'Alamat server belum diatur, jadi akun belum bisa dipakai.', fields: {} };
+    }
+    return {
+      message: 'Tidak bisa terhubung ke server. Periksa internetmu atau coba lagi sebentar lagi.',
+      fields: {},
+    };
+  }
+
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 400: {
+        const fields: FieldErrors = {};
+        if (Array.isArray(error.details)) {
+          for (const item of error.details as { field?: string; message?: string }[]) {
+            if (item.field === 'email' || item.field === 'password' || item.field === 'displayName') {
+              fields[item.field] ??= item.message;
+            }
+          }
+        }
+        return { message: 'Ada isian yang belum sesuai.', fields };
+      }
+      case 401:
+        return { message: 'Email atau kata sandi salah.', fields: {} };
+      case 409:
+        return { message: 'Email ini sudah terdaftar. Coba masuk.', fields: { email: 'Email sudah terdaftar.' } };
+      case 429:
+        return { message: 'Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi.', fields: {} };
+      default:
+        if (error.status >= 500) {
+          return { message: 'Server sedang bermasalah. Coba lagi sebentar lagi.', fields: {} };
+        }
+    }
+  }
+
+  return { message: 'Terjadi kesalahan. Coba lagi.', fields: {} };
+}

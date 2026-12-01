@@ -1,24 +1,40 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/Button';
 import { Mascot } from '@/components/Mascot';
 import { RowCard } from '@/components/RowCard';
 import { TabHeader } from '@/components/ScreenHeader';
 import { Palette, Radius, Tones, Type } from '@/constants/theme';
-
-// There is no account in the offline version; replace with the saved name later.
-const DISPLAY_NAME = 'Nara';
+import { useAuth } from '@/context/AuthContext';
 
 export default function ProfilScreen() {
+  const { status, user, displayName, signOut, leaveGuest } = useAuth();
+  const signedIn = status === 'signedIn';
+
+  const confirmSignOut = () =>
+    Alert.alert(
+      'Keluar dari akun?',
+      'Catatan, jurnal, dan hasil WHO-5 di ponsel ini tetap tersimpan. Pengingat dimatikan.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Keluar', onPress: () => void signOut() },
+      ],
+    );
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <TabHeader title="Profil" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Mascot name="hug" width={96} />
-          <Text style={[Type.title, styles.center]}>{DISPLAY_NAME}</Text>
-          <Text style={[Type.body, styles.center]}>Ruang kecil untuk diriku.</Text>
+          <Text style={[Type.title, styles.center]}>
+            {displayName || (signedIn ? 'Teman Teduh' : 'Tanpa akun')}
+          </Text>
+          <Text style={[Type.body, styles.center]}>
+            {signedIn ? (user?.email ?? '') : 'Datamu tersimpan di ponsel ini.'}
+          </Text>
         </View>
 
         <RowCard
@@ -53,6 +69,12 @@ export default function ProfilScreen() {
           trailing="arrow-right"
           onPress={() => router.push('/privasi')}
         />
+
+        {signedIn ? (
+          <Button variant="outline" label="Keluar" onPress={confirmSignOut} />
+        ) : (
+          <Button variant="outline" label="Masuk atau daftar" onPress={() => void leaveGuest()} />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

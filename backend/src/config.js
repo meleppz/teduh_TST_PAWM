@@ -23,6 +23,13 @@ export const config = {
   partnerRateLimitPerMinute: Number(process.env.PARTNER_RATE_LIMIT ?? 60),
   /** Calls per minute allowed for one IP address on every other endpoint. */
   ipRateLimitPerMinute: Number(process.env.IP_RATE_LIMIT ?? 120),
+  /** Gemini, used only by POST /coping/assist. Without a key the normal recommendation is used. */
+  geminiApiKey: process.env.GEMINI_API_KEY ?? '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS ?? 9000),
+  /** AI suggestions one user may ask for, to protect the free quota. */
+  aiPerMinute: Number(process.env.AI_PER_MINUTE ?? 5),
+  aiPerDay: Number(process.env.AI_PER_DAY ?? 30),
   /** The aggregate index is hidden for groups smaller than this (FR-18). */
   minAggregateGroup: 5,
 };

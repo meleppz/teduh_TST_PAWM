@@ -26,6 +26,11 @@ export default function PrivacyScreen() {
           body="Mood, jurnal, dan hasil WHO-5 disimpan secara lokal di ponsel ini, bukan dikirim ke server Teduh."
         />
         <InfoCard
+          tone="yellow"
+          title="Fitur cerita memakai AI"
+          body="Kalau kamu memakai &quot;Mau cerita sedikit?&quot;, teksnya dikirim ke server Teduh lalu ke Google Gemini. Teduh tidak menyimpannya, tetapi Google bisa memakai dan meninjaunya."
+        />
+        <InfoCard
           tone="yellowSoft"
           title="Kamu yang pegang kendali"
           body="Kamu bisa menghapus seluruh data kapan saja. Menghapus aplikasi juga bisa menghapus catatanmu."

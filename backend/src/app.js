@@ -10,6 +10,7 @@ import YAML from 'yaml';
 
 import { requireAdmin, requireAuth } from './auth.js';
 import { adminRoutes } from './routes/admin.js';
+import { assistRoutes } from './routes/assist.js';
 import { authRoutes } from './routes/auth.js';
 import { consentRoutes } from './routes/consents.js';
 import { copingRoutes } from './routes/coping.js';
@@ -17,14 +18,15 @@ import { meRoutes } from './routes/me.js';
 import { moodRoutes } from './routes/mood.js';
 import { partnerRoutes } from './routes/partner.js';
 import { who5Routes } from './routes/who5.js';
+import { createAssistant } from './services/gemini.js';
 import { errorHandler, HttpError } from './utils/errors.js';
 
 const OPENAPI_PATH = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
 
 /** Builds the Express app. `db` and `config` are passed in so tests can use an in-memory database. */
-export function createApp({ db, config }) {
+export function createApp({ db, config, assistant = createAssistant(config) }) {
   const app = express();
-  const ctx = { db, config };
+  const ctx = { db, config, assistant };
 
   // Behind Nginx and the Cloudflare tunnel, so the real client IP comes from the proxy header.
   app.set('trust proxy', 1);
@@ -68,6 +70,7 @@ export function createApp({ db, config }) {
   authed.use(moodRoutes(ctx));
   authed.use(who5Routes(ctx));
   authed.use(copingRoutes(ctx));
+  authed.use(assistRoutes(ctx));
   authed.use(consentRoutes(ctx));
   authed.use('/admin', requireAdmin);
   authed.use(adminRoutes(ctx));

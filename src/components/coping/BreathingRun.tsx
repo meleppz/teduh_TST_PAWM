@@ -47,7 +47,7 @@ type Props = {
   onFinish: () => void;
 };
 
-/** Timed 4-7-8 breathing guide: a circle that grows, holds and shrinks (Figma "Sesi" frames). */
+/** Timed breathing guide (4-7-8 and slow 5-5): a circle that grows, holds and shrinks (Figma "Sesi" frames). */
 export function BreathingRun({ technique, paused, onPause, onResume, onCancel, onFinish }: Props) {
   const { breathing } = technique;
   const [state, tick] = useReducer(reducer(breathing), {

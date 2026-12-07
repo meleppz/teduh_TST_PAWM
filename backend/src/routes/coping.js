@@ -25,9 +25,20 @@ export const toTechnique = (row) => ({
   kind: row.kind,
 });
 
+/** Suggested first for each emotion while there are no results yet. Same table as the mobile app. */
+const EMOTION_TECHNIQUES = {
+  Cemas: ['napas-478', 'kembali-ke-sekitar', 'napas-pelan', 'periksa-pikiran', 'relaksasi-otot'],
+  Sedih: ['jeda-untuk-diri', 'satu-langkah-kecil', 'sapa-satu-orang', 'tulis-lalu-lepaskan', 'periksa-pikiran'],
+  Marah: ['redakan-amarah', 'napas-pelan'],
+  Lelah: ['relaksasi-otot', 'satu-langkah-kecil'],
+  Kesepian: ['sapa-satu-orang', 'jeda-untuk-diri'],
+  Stres: ['relaksasi-otot', 'napas-pelan', 'periksa-pikiran', 'jeda-untuk-diri'],
+};
+
 /**
- * Techniques with finished sessions for this emotion come first, best average mood gain first;
- * the rest keep the catalogue order. Cancelled sessions do not count (UC-08).
+ * Techniques with finished sessions for this emotion come first, best average mood gain first.
+ * Then the techniques that suit the emotion, and the rest in catalogue order.
+ * Cancelled sessions do not count (UC-08).
  */
 export function rankTechniques(db, userId, emotion) {
   const techniques = db.prepare('SELECT * FROM coping_techniques ORDER BY sort_order').all();
@@ -46,13 +57,17 @@ export function rankTechniques(db, userId, emotion) {
       : [],
   );
 
+  const suited = Object.hasOwn(EMOTION_TECHNIQUES, emotion) ? EMOTION_TECHNIQUES[emotion] : [];
+  // Position among the techniques that suit the emotion; all others tie behind them.
+  const fit = (row) => (suited.includes(row.id) ? suited.indexOf(row.id) : suited.length);
+
   const ranked = [...techniques].sort((a, b) => {
     const sa = stats.get(a.id);
     const sb = stats.get(b.id);
     if (sa && sb) return sb.gain - sa.gain || sb.total - sa.total || a.sort_order - b.sort_order;
     if (sa) return -1;
     if (sb) return 1;
-    return a.sort_order - b.sort_order;
+    return fit(a) - fit(b) || a.sort_order - b.sort_order;
   });
 
   return { ranked, stats };

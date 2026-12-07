@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HELP_BUTTON_SPACE } from '@/components/TabBar';
 import { Chip } from '@/components/checkin/Chip';
 import { InfoCard } from '@/components/InfoCard';
 import { Mascot } from '@/components/Mascot';
@@ -23,6 +24,13 @@ const TECHNIQUE_TONES: Record<string, Tone> = {
   'napas-478': 'blue',
   'kembali-ke-sekitar': 'yellowSoft',
   'tulis-lalu-lepaskan': 'blueSoft',
+  'relaksasi-otot': 'blue',
+  'napas-pelan': 'yellowSoft',
+  'satu-langkah-kecil': 'blueSoft',
+  'jeda-untuk-diri': 'blue',
+  'periksa-pikiran': 'yellowSoft',
+  'sapa-satu-orang': 'blueSoft',
+  'redakan-amarah': 'blue',
 };
 
 function actionLabel(technique: CopingTechnique, rank: number): string {
@@ -141,7 +149,7 @@ export default function CopingScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headingText: { flex: 1, gap: 4 },

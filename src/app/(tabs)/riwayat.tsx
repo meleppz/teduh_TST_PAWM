@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { HELP_BUTTON_SPACE } from '@/components/TabBar';
 import { ChartCard, LineChart, type ChartPoint } from '@/components/charts/LineChart';
 import { Chip } from '@/components/checkin/Chip';
 import { InfoCard } from '@/components/InfoCard';
@@ -272,6 +273,6 @@ function Who5Section({ assessments }: { assessments: Assessment[] }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

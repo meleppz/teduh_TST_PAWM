@@ -1,4 +1,4 @@
-import { COPING_TECHNIQUES, type CopingTechnique } from '@/data/copingSeed';
+import { COPING_TECHNIQUES, EMOTION_TECHNIQUES, type CopingEmotion, type CopingTechnique } from '@/data/copingSeed';
 
 import { getDb } from './db';
 import { requestSync } from './syncService';
@@ -12,7 +12,8 @@ export type CopingRecommendation = {
 
 /**
  * Orders the catalog for an emotion (FR-28): techniques with completed sessions come first,
- * ranked by the average mood gain (after - before); the rest keep the catalog order.
+ * ranked by the average mood gain (after - before). Then the techniques that suit the emotion,
+ * and the rest in catalog order.
  * Cancelled sessions do not count (UC-08).
  */
 export async function getRecommendation(emotion: string | null): Promise<CopingRecommendation> {
@@ -29,6 +30,9 @@ export async function getRecommendation(emotion: string | null): Promise<CopingR
 
   const stats = new Map(rows.map((row) => [row.technique_id, row]));
   const catalogIndex = (t: CopingTechnique) => COPING_TECHNIQUES.indexOf(t);
+  const suited = EMOTION_TECHNIQUES[emotion as CopingEmotion] ?? [];
+  // Position among the techniques that suit the emotion; all others tie behind them.
+  const fit = (t: CopingTechnique) => (suited.includes(t.id) ? suited.indexOf(t.id) : suited.length);
 
   const techniques = [...COPING_TECHNIQUES].sort((a, b) => {
     const sa = stats.get(a.id);
@@ -36,7 +40,7 @@ export async function getRecommendation(emotion: string | null): Promise<CopingR
     if (sa && sb) return sb.gain - sa.gain || sb.total - sa.total || catalogIndex(a) - catalogIndex(b);
     if (sa) return -1;
     if (sb) return 1;
-    return catalogIndex(a) - catalogIndex(b);
+    return fit(a) - fit(b) || catalogIndex(a) - catalogIndex(b);
   });
 
   const sessionCount = rows.reduce((sum, row) => sum + row.total, 0);

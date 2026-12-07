@@ -1,6 +1,7 @@
 import { COPING_TECHNIQUES, type CopingTechnique } from '@/data/copingSeed';
 
 import { getDb } from './db';
+import { requestSync } from './syncService';
 
 export type CopingRecommendation = {
   /** Techniques, best first. */
@@ -71,4 +72,5 @@ export async function recordCopingSession(
     input.completed ? 1 : 0,
     now.toISOString(),
   );
+  requestSync();
 }

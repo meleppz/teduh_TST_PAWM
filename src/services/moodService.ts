@@ -2,6 +2,7 @@ import type { MoodValue } from '@/data/labels';
 import { localDay } from '@/utils/date';
 
 import { getDb } from './db';
+import { markMoodDeleted, markMoodEdited, requestSync } from './syncService';
 
 export type MoodEntry = {
   id: number;
@@ -65,6 +66,7 @@ export async function addMoodEntry(input: NewMoodEntry, now: Date = new Date()):
     day,
     createdAt,
   );
+  requestSync();
 
   return {
     id: result.lastInsertRowId,
@@ -160,6 +162,7 @@ export async function updateMoodEntry(
     JSON.stringify(input.contexts),
     id,
   );
+  void markMoodEdited(id).catch((error) => console.warn('Perubahan belum dicatat untuk cadangan', error));
 }
 
 /** Deletes a check-in of today (FR-10). */
@@ -167,4 +170,5 @@ export async function deleteMoodEntry(id: number, now: Date = new Date()): Promi
   await requireEditableEntry(id, now);
   const db = await getDb();
   await db.runAsync('DELETE FROM mood_entries WHERE id = ?', id);
+  void markMoodDeleted(id).catch((error) => console.warn('Penghapusan belum dicatat untuk cadangan', error));
 }

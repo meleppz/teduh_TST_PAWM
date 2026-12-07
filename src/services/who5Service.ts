@@ -1,6 +1,7 @@
 import { WHO5_QUESTIONS } from '@/data/who5Items';
 
 import { getDb } from './db';
+import { requestSync } from './syncService';
 
 export const WHO5_INTERVAL_DAYS = 14;
 export const WHO5_LOW_THRESHOLD = 50;
@@ -61,7 +62,10 @@ export function computeWho5Score(answers: number[]): number {
 
 export const isLowScore = (score: number) => score <= WHO5_LOW_THRESHOLD;
 
-/** Validates and stores a completed WHO-5. Answers never leave the phone. */
+/**
+ * Validates and stores a completed WHO-5. The answers stay on the phone unless the user turned on
+ * the backup to the server (see syncService).
+ */
 export async function saveAssessment(answers: number[], now: Date = new Date()): Promise<Assessment> {
   const score = computeWho5Score(answers);
   if (!(await isWho5Due(now))) throw new Error('WHO-5 belum bisa diisi lagi.');
@@ -74,6 +78,7 @@ export async function saveAssessment(answers: number[], now: Date = new Date()):
     JSON.stringify(answers),
     createdAt,
   );
+  requestSync();
   return { id: result.lastInsertRowId, score, createdAt };
 }
 

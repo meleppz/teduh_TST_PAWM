@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { API_URL } from '@/config';
 import { ApiError, type AuthUser } from '@/services/api';
 import { api } from '@/services/apiClient';
 import { clearSession, loadAuth, saveSession, saveUser, setGuest } from '@/services/authStorage';
-import { cancelAllReminders } from '@/services/reminderService';
+import { claimGuestData, deleteOwnerDatabase, switchDatabaseOwner } from '@/services/db';
+import { cancelAllReminders, syncReminders } from '@/services/reminderService';
+import { requestSync, setSyncToken } from '@/services/syncService';
 
 /**
  * loading: reading the saved session.
@@ -26,6 +29,12 @@ type AuthValue = {
   continueAsGuest: () => Promise<void>;
   /** Leave guest mode to reach the login screen again. Local data stays on the phone. */
   leaveGuest: () => Promise<void>;
+  /**
+   * Deletes the account on the server, then everything this account kept on the phone, and signs
+   * out. Needs a connection: it throws an ApiError or NetworkError and changes nothing when the
+   * server could not delete the account.
+   */
+  deleteAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -37,6 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const finishSignOut = useCallback(async () => {
     await clearSession();
+    // Back to the guest database: the next person never sees this account's data.
+    await switchDatabaseOwner(null);
     setUser(null);
     setToken(null);
     setStatus('signedOut');
@@ -51,6 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
 
       if (saved.token && saved.user) {
+        // Open this account's own data before any screen asks for it.
+        await switchDatabaseOwner(saved.user.id);
+        try {
+          // Only does something on a phone that used Teduh before accounts had their own database.
+          await claimGuestData();
+        } catch (error) {
+          console.warn('Data lama belum bisa dipindahkan', error);
+        }
+        if (!active) return;
         setToken(saved.token);
         setUser(saved.user);
         setStatus('signedIn');
@@ -67,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
       } else {
+        await switchDatabaseOwner(null);
+        if (!active) return;
         setStatus(saved.guest ? 'guest' : 'signedOut');
       }
     })();
@@ -75,8 +97,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [finishSignOut]);
 
+  // The optional backup (syncService) needs the login token. It catches up when the app opens,
+  // after signing in, and whenever the app comes back to the front. It does nothing unless the
+  // user turned the backup on.
+  useEffect(() => {
+    setSyncToken(token);
+    if (!token) return;
+    requestSync(0);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') requestSync(0);
+    });
+    return () => subscription.remove();
+  }, [token]);
+
   const startSession = useCallback(async (response: { token: string; user: AuthUser }) => {
     await saveSession(response.token, response.user);
+    await switchDatabaseOwner(response.user.id);
+    try {
+      await claimGuestData();
+    } catch (error) {
+      // Signing in matters more than moving old guest data; it stays safe in the guest database.
+      console.warn('Data tamu belum bisa dipindahkan', error);
+    }
+    // Reminders were switched off at sign-out: bring back the ones this account chose.
+    void syncReminders();
     setToken(response.token);
     setUser(response.user);
     setStatus('signedIn');
@@ -95,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const continueAsGuest = useCallback(async () => {
     await setGuest(true);
+    void syncReminders();
     setStatus('guest');
   }, []);
 
@@ -109,6 +154,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cancelAllReminders();
   }, [finishSignOut]);
 
+  const deleteAccount = useCallback(async () => {
+    if (!token || !user) throw new Error('Belum masuk.');
+    // The server goes first: if it cannot delete the account, nothing on the phone is touched.
+    await api.deleteAccount(token);
+    const userId = user.id;
+    await finishSignOut();
+    await cancelAllReminders();
+    try {
+      await deleteOwnerDatabase(userId);
+    } catch (error) {
+      console.warn('Data akun di ponsel belum bisa dihapus', error);
+    }
+  }, [token, user, finishSignOut]);
+
   const value = useMemo<AuthValue>(
     () => ({
       status,
@@ -120,8 +179,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       continueAsGuest,
       leaveGuest,
+      deleteAccount,
     }),
-    [status, user, token, signIn, register, signOut, continueAsGuest, leaveGuest],
+    [status, user, token, signIn, register, signOut, continueAsGuest, leaveGuest, deleteAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

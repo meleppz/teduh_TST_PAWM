@@ -76,7 +76,7 @@ export default function Who5QuestionsScreen() {
             onPress={() => choose(option.value)}
           />
         ))}
-        <Text style={Type.caption}>Jawabanmu hanya tersimpan di ponselmu.</Text>
+        <Text style={Type.caption}>Jawabanmu bersifat pribadi.</Text>
       </ScrollView>
     </SafeAreaView>
   );

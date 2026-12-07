@@ -96,6 +96,22 @@ describe('mood check-ins', () => {
     assert.equal(patch.body.error.code, 'ENTRY_LOCKED');
   });
 
+  it('does not duplicate a check-in that is sent twice with the same recordedAt', async () => {
+    const fresh = await api.newUser();
+    const body = { mood: 4, recordedAt: new Date(Date.now() - 3600 * 1000).toISOString() };
+
+    const first = await api.call('POST', '/mood-entries', { token: fresh.token, body });
+    const again = await api.call('POST', '/mood-entries', { token: fresh.token, body });
+    assert.equal(first.status, 201);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.id, first.body.id);
+    assert.equal((await api.call('GET', '/mood-entries', { token: fresh.token })).body.length, 1);
+
+    // Another user sending the same moment still gets their own check-in.
+    const other = await api.newUser();
+    assert.equal((await api.call('POST', '/mood-entries', { token: other.token, body })).status, 201);
+  });
+
   it("keeps one user's check-ins private from another", async () => {
     const other = await api.newUser();
     const mine = await api.call('POST', '/mood-entries', { token: user.token, body: { mood: 5 } });
@@ -194,6 +210,23 @@ describe('coping', () => {
     const none = await api.call('GET', '/coping/recommendations?emotion=Marah', { token: t });
     assert.equal(none.body.sessionCount, 0);
     assert.equal(none.body.techniques[0].id, 'napas-478');
+  });
+
+  it('keeps the recorded time and does not duplicate a session that is sent twice', async () => {
+    const user = await api.newUser();
+    const recordedAt = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    const body = { techniqueId: 'napas-478', emotion: 'Cemas', moodBefore: 2, moodAfter: 4, completed: true, recordedAt };
+
+    const first = await api.call('POST', '/coping/sessions', { token: user.token, body });
+    const again = await api.call('POST', '/coping/sessions', { token: user.token, body });
+    assert.equal(first.status, 201);
+    assert.equal(first.body.createdAt, recordedAt);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.id, first.body.id);
+    assert.equal(again.body.moodChange, 2);
+
+    const res = await api.call('GET', '/coping/recommendations?emotion=Cemas', { token: user.token });
+    assert.equal(res.body.sessionCount, 1);
   });
 
   it('needs moodAfter for a finished session and a known technique', async () => {

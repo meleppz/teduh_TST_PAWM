@@ -82,6 +82,15 @@ export function moodRoutes({ db, config }) {
     const when = body.recordedAt ? new Date(body.recordedAt) : new Date();
     const stamp = new Date().toISOString();
 
+    // The app may send a check-in twice when a reply gets lost on the way back. The moment it
+    // was recorded identifies it, so a repeat returns the stored check-in instead of a duplicate.
+    if (body.recordedAt) {
+      const existing = db
+        .prepare('SELECT * FROM mood_entries WHERE user_id = ? AND created_at = ?')
+        .get(req.user.id, when.toISOString());
+      if (existing) return res.status(200).json(toEntry(existing));
+    }
+
     const result = db
       .prepare(
         `INSERT INTO mood_entries (user_id, mood, energy, emotions, contexts, day, created_at, updated_at)

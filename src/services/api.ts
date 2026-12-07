@@ -24,6 +24,36 @@ export type AssistResponse =
       reason: string;
     };
 
+/** A check-in as the server stores it. */
+export type ServerMoodEntry = {
+  id: number;
+  mood: number;
+  energy: number | null;
+  emotions: string[];
+  contexts: string[];
+  day: string;
+  createdAt: string;
+};
+
+export type MoodEntryBody = {
+  mood: number;
+  energy: number | null;
+  emotions: string[];
+  contexts: string[];
+};
+
+/** A WHO-5 result as the server lists it (the answers are not sent back). */
+export type ServerAssessment = { id: number; score: number; createdAt: string; low: boolean };
+
+export type CopingSessionBody = {
+  techniqueId: string;
+  emotion: string;
+  moodBefore: number;
+  moodAfter: number | null;
+  completed: boolean;
+  recordedAt: string;
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -118,6 +148,29 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
     me: (token: string) => request<AuthUser>('/me', { token }),
 
     deleteAccount: (token: string) => request<void>('/me', { method: 'DELETE', token }),
+
+    // The calls below only run when the user turned on "Cadangkan ke server".
+
+    /** `recordedAt` is the identity of a check-in: sending it again returns the stored one. */
+    createMoodEntry: (token: string, body: MoodEntryBody & { recordedAt: string }) =>
+      request<ServerMoodEntry>('/mood-entries', { method: 'POST', token, body }),
+
+    updateMoodEntry: (token: string, id: number, body: MoodEntryBody) =>
+      request<ServerMoodEntry>(`/mood-entries/${id}`, { method: 'PATCH', token, body }),
+
+    deleteMoodEntry: (token: string, id: number) =>
+      request<void>(`/mood-entries/${id}`, { method: 'DELETE', token }),
+
+    listMoodEntries: (token: string) => request<ServerMoodEntry[]>('/mood-entries?limit=200', { token }),
+
+    /** The server works out the score from the five answers. */
+    createAssessment: (token: string, answers: number[]) =>
+      request<ServerAssessment>('/who5', { method: 'POST', token, body: { answers } }),
+
+    listAssessments: (token: string) => request<ServerAssessment[]>('/who5', { token }),
+
+    createCopingSession: (token: string, body: CopingSessionBody) =>
+      request<{ id: number }>('/coping/sessions', { method: 'POST', token, body }),
 
     /** Sends a short story to get one coping suggestion. Needs consent and age 18+. */
     copingAssist: (token: string, story: { text: string; emotion: string }) =>

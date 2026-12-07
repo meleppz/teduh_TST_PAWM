@@ -13,6 +13,8 @@ const sessionSchema = z.object({
   /** Null for a session that was cancelled (UC-08). */
   moodAfter: score.nullable().optional().default(null),
   completed: z.boolean(),
+  /** When the session happened. The app sends it when it syncs a session made earlier. */
+  recordedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const toTechnique = (row) => ({
@@ -74,7 +76,24 @@ export function copingRoutes({ db }) {
       throw badRequest('Sesi yang selesai harus punya moodAfter.');
     }
 
-    const createdAt = new Date().toISOString();
+    const createdAt = (body.recordedAt ? new Date(body.recordedAt) : new Date()).toISOString();
+
+    // Sending the same session twice (a lost reply) returns the stored one, not a duplicate.
+    if (body.recordedAt) {
+      const existing = db
+        .prepare('SELECT * FROM coping_sessions WHERE user_id = ? AND technique_id = ? AND created_at = ?')
+        .get(req.user.id, body.techniqueId, createdAt);
+      if (existing) {
+        return res.status(200).json({
+          id: existing.id,
+          techniqueId: existing.technique_id,
+          completed: existing.completed === 1,
+          createdAt: existing.created_at,
+          moodChange: existing.completed === 1 ? existing.mood_after - existing.mood_before : null,
+        });
+      }
+    }
+
     const result = db
       .prepare(
         `INSERT INTO coping_sessions (user_id, technique_id, emotion, mood_before, mood_after, completed, created_at)

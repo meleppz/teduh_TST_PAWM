@@ -193,6 +193,8 @@ paths:
       summary: Simpan check-in
       description: |
         `recordedAt` opsional, dipakai aplikasi saat mengirim check-in yang dibuat offline.
+        Waktu itu juga menjadi identitas check-in: mengirim `recordedAt` yang sama dua kali
+        mengembalikan check-in yang sudah tersimpan (200), bukan duplikat.
       requestBody:
         required: true
         content:
@@ -200,6 +202,12 @@ paths:
             schema:
               $ref: "#/components/schemas/MoodEntryInput"
       responses:
+        "200":
+          description: Check-in dengan `recordedAt` itu sudah ada, yang tersimpan dikembalikan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoodEntry"
         "201":
           description: Tersimpan
           content:
@@ -538,7 +546,8 @@ paths:
       summary: Catat sesi coping
       description: >
         Sesi selesai wajib punya `moodAfter` dan memengaruhi rekomendasi. Sesi yang dibatalkan (`completed:
-        false`) disimpan tetapi tidak memengaruhi efektivitas.
+        false`) disimpan tetapi tidak memengaruhi efektivitas. `recordedAt` opsional; mengirim sesi
+        yang sama (teknik dan `recordedAt` sama) dua kali mengembalikan sesi yang sudah tersimpan.
       requestBody:
         required: true
         content:
@@ -567,6 +576,10 @@ paths:
                   nullable: true
                 completed:
                   type: boolean
+                recordedAt:
+                  type: string
+                  format: date-time
+                  description: Waktu sesi terjadi. Kosong berarti sekarang.
             example:
               techniqueId: napas-478
               emotion: Cemas
@@ -574,6 +587,25 @@ paths:
               moodAfter: 3
               completed: true
       responses:
+        "200":
+          description: Sesi itu sudah pernah tersimpan, yang tersimpan dikembalikan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  techniqueId:
+                    type: string
+                  completed:
+                    type: boolean
+                  createdAt:
+                    type: string
+                    format: date-time
+                  moodChange:
+                    type: integer
+                    nullable: true
         "201":
           description: Tersimpan
           content:

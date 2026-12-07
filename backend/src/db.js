@@ -21,7 +21,9 @@ const SCHEMA = `
     contexts TEXT NOT NULL DEFAULT '[]',
     day TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    -- Only for a check-in filled in for an earlier day: when it was actually typed in.
+    entered_at TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_mood_user_day ON mood_entries (user_id, day);
 
@@ -89,12 +91,21 @@ const TECHNIQUES = [
   ['tulis-lalu-lepaskan', 'Tulis, lalu lepaskan', 5, 'Tuang isi kepala ke catatan pribadi.', 'journal', 3],
 ];
 
+/** Columns added after the first release: a database that already exists gets them here. */
+function addMissingColumns(db) {
+  const columns = db.prepare('PRAGMA table_info(mood_entries)').all();
+  if (!columns.some((column) => column.name === 'entered_at')) {
+    db.exec('ALTER TABLE mood_entries ADD COLUMN entered_at TEXT');
+  }
+}
+
 /** Opens (and prepares) the SQLite database. Use ':memory:' in tests. */
 export function openDb(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  addMissingColumns(db);
 
   const insert = db.prepare(
     'INSERT OR IGNORE INTO coping_techniques (id, name, minutes, description, kind, sort_order) VALUES (?, ?, ?, ?, ?, ?)',

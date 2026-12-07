@@ -96,6 +96,35 @@ describe('mood check-ins', () => {
     assert.equal(patch.body.error.code, 'ENTRY_LOCKED');
   });
 
+  it('lets a check-in filled in for an earlier day be corrected on the day it was typed in', async () => {
+    const fresh = await api.newUser();
+    const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString();
+
+    const created = await api.call('POST', '/mood-entries', {
+      token: fresh.token,
+      body: { mood: 2, recordedAt: threeDaysAgo, enteredAt: new Date().toISOString() },
+    });
+    assert.equal(created.status, 201);
+    assert.ok(created.body.enteredAt);
+
+    const { id } = created.body;
+    assert.equal((await api.call('PATCH', `/mood-entries/${id}`, { token: fresh.token, body: { mood: 3 } })).status, 200);
+    assert.equal((await api.call('DELETE', `/mood-entries/${id}`, { token: fresh.token })).status, 204);
+  });
+
+  it('refuses future check-ins and filling in too far back', async () => {
+    const fresh = await api.newUser();
+    const post = (body) => api.call('POST', '/mood-entries', { token: fresh.token, body });
+    const now = new Date().toISOString();
+    const days = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+    assert.equal((await post({ mood: 3, recordedAt: days(2) })).status, 400);
+    assert.equal((await post({ mood: 3, recordedAt: days(-20), enteredAt: now })).status, 400);
+    assert.equal((await post({ mood: 3, enteredAt: now })).status, 400);
+    // An old check-in made offline and synced late (no enteredAt) is still accepted.
+    assert.equal((await post({ mood: 3, recordedAt: days(-20) })).status, 201);
+  });
+
   it('does not duplicate a check-in that is sent twice with the same recordedAt', async () => {
     const fresh = await api.newUser();
     const body = { mood: 4, recordedAt: new Date(Date.now() - 3600 * 1000).toISOString() };

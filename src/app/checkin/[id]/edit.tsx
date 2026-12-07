@@ -69,8 +69,10 @@ function EditForm({ entry }: { entry: MoodEntry }) {
   return (
     <>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={Type.heading}>Ubah cerita hari ini</Text>
-        <Text style={Type.body}>{`${formatDateId(date)} · ${formatTimeId(date)}`}</Text>
+        <Text style={Type.heading}>{entry.enteredAt ? 'Ubah cerita hari itu' : 'Ubah cerita hari ini'}</Text>
+        <Text style={Type.body}>
+          {`${formatDateId(date)} · ${entry.enteredAt ? 'diisi belakangan' : formatTimeId(date)}`}
+        </Text>
 
         <MoodScale value={mood} onChange={setMood} />
 

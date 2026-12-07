@@ -12,8 +12,8 @@ import { StackHeader } from '@/components/ScreenHeader';
 import { MoodColors, Palette, Type } from '@/constants/theme';
 import { MOOD_DETAIL_HEADLINES } from '@/data/labels';
 import { mascotForMood } from '@/data/mascot';
-import { getEntryById, type MoodEntry } from '@/services/moodService';
-import { formatDateId, formatTimeId, localDay } from '@/utils/date';
+import { canEditEntry, getEntryById, type MoodEntry } from '@/services/moodService';
+import { formatDateId, formatTimeId } from '@/utils/date';
 
 export default function CheckInDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,12 +51,14 @@ export default function CheckInDetailScreen() {
 
 function Detail({ entry }: { entry: MoodEntry }) {
   const date = new Date(entry.createdAt);
-  // FR-10: a check-in can only be changed or deleted on the day it was made.
-  const editable = entry.day === localDay();
+  const editable = canEditEntry(entry);
+  const backfilled = entry.enteredAt !== null;
 
   const about = [
-    [formatTimeId(date), entry.contexts.join(', ')].filter(Boolean).join(' · '),
+    // A backfilled check-in has no real clock time, so it says when it was filled in instead.
+    [backfilled ? '' : formatTimeId(date), entry.contexts.join(', ')].filter(Boolean).join(' · '),
     entry.energy ? `Energi ${entry.energy} dari 5` : '',
+    entry.enteredAt ? `Diisi belakangan, pada ${formatDateId(new Date(entry.enteredAt))}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -82,7 +84,11 @@ function Detail({ entry }: { entry: MoodEntry }) {
         </View>
       ) : null}
 
-      <InfoCard title="Tentang hari ini" body={about} fill={MoodColors[entry.mood].tint} />
+      <InfoCard
+        title={backfilled ? 'Tentang hari itu' : 'Tentang hari ini'}
+        body={about}
+        fill={MoodColors[entry.mood].tint}
+      />
 
       {editable ? (
         <>

@@ -1,12 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { conflict, notFound, parse } from '../utils/errors.js';
+import { badRequest, conflict, notFound, parse } from '../utils/errors.js';
 import { dayOf, daysAgo } from '../utils/dates.js';
 
 // The same labels as the mobile app's check-in screen.
 export const EMOTIONS = ['Senang', 'Tenang', 'Bersyukur', 'Cemas', 'Sedih', 'Marah', 'Lelah', 'Kesepian', 'Stres'];
 export const CONTEXTS = ['Kuliah', 'Tugas', 'Keluarga', 'Teman', 'Tidur', 'Kesehatan', 'Keuangan'];
+
+/** How many days back a check-in may be filled in afterwards (the app uses the same number). */
+export const BACKFILL_DAYS = 7;
+/** A phone's clock may run a little ahead of the server's. */
+const CLOCK_SKEW_MS = 60 * 60 * 1000;
+const DAY_MS = 86_400_000;
 
 const score = z.number().int().min(1, 'Skor harus 1 sampai 5.').max(5, 'Skor harus 1 sampai 5.');
 
@@ -24,6 +30,11 @@ const createSchema = z.object({
   contexts: entryFields.contexts.optional().default([]),
   /** When the check-in happened. The app sends it when it syncs a check-in made offline (FR-14). */
   recordedAt: z.iso.datetime({ offset: true }).optional(),
+  /**
+   * Only for a check-in filled in for an earlier day: when it was typed in. It can then still be
+   * corrected on that day.
+   */
+  enteredAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 const updateSchema = z
@@ -55,6 +66,7 @@ const toEntry = (row) => ({
   day: row.day,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  enteredAt: row.entered_at ?? null,
 });
 
 /** Mood check-ins (FR-08 to FR-12). */
@@ -70,10 +82,28 @@ export function moodRoutes({ db, config }) {
     return row;
   }
 
-  // FR-10: a check-in can only be changed or deleted on the day it was made.
-  function requireToday(row) {
-    if (row.day !== today()) {
+  // FR-10: a check-in can only be changed or deleted on the day it was made. One filled in for an
+  // earlier day counts as made on the day it was typed in, so a mistake can be fixed right away.
+  function requireEditable(row) {
+    const enteredDay = row.entered_at ? dayOf(new Date(row.entered_at), config.tzOffsetMinutes) : null;
+    if (row.day !== today() && enteredDay !== today()) {
       throw conflict('ENTRY_LOCKED', 'Check-in hanya bisa diubah atau dihapus pada hari yang sama.');
+    }
+  }
+
+  /** No check-ins from the future, and filling in afterwards only reaches a few days back. */
+  function checkTimes(when, entered) {
+    const latest = Date.now() + CLOCK_SKEW_MS;
+    if (when.getTime() > latest || (entered && entered.getTime() > latest)) {
+      throw badRequest('Waktu check-in tidak boleh di masa depan.');
+    }
+    if (!entered) return;
+    const daysBack =
+      (Date.parse(dayOf(entered, config.tzOffsetMinutes)) - Date.parse(dayOf(when, config.tzOffsetMinutes))) /
+      DAY_MS;
+    // One day of slack: the phone may be in WITA or WIT while the server counts days in WIB.
+    if (daysBack < 0 || daysBack > BACKFILL_DAYS + 1) {
+      throw badRequest(`Check-in hanya bisa diisi sampai ${BACKFILL_DAYS} hari ke belakang.`);
     }
   }
 
@@ -81,6 +111,10 @@ export function moodRoutes({ db, config }) {
     const body = parse(createSchema, req.body);
     const when = body.recordedAt ? new Date(body.recordedAt) : new Date();
     const stamp = new Date().toISOString();
+
+    if (body.enteredAt && !body.recordedAt) throw badRequest('enteredAt harus disertai recordedAt.');
+    const entered = body.enteredAt ? new Date(body.enteredAt) : null;
+    checkTimes(when, entered);
 
     // The app may send a check-in twice when a reply gets lost on the way back. The moment it
     // was recorded identifies it, so a repeat returns the stored check-in instead of a duplicate.
@@ -93,8 +127,8 @@ export function moodRoutes({ db, config }) {
 
     const result = db
       .prepare(
-        `INSERT INTO mood_entries (user_id, mood, energy, emotions, contexts, day, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO mood_entries (user_id, mood, energy, emotions, contexts, day, created_at, updated_at, entered_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         req.user.id,
@@ -105,6 +139,7 @@ export function moodRoutes({ db, config }) {
         dayOf(when, config.tzOffsetMinutes),
         when.toISOString(),
         stamp,
+        entered ? entered.toISOString() : null,
       );
 
     const row = db.prepare('SELECT * FROM mood_entries WHERE id = ?').get(Number(result.lastInsertRowid));
@@ -145,7 +180,7 @@ export function moodRoutes({ db, config }) {
 
   router.patch('/mood-entries/:id', (req, res) => {
     const row = ownEntry(req);
-    requireToday(row);
+    requireEditable(row);
     const body = parse(updateSchema, req.body);
 
     db.prepare(
@@ -163,7 +198,7 @@ export function moodRoutes({ db, config }) {
 
   router.delete('/mood-entries/:id', (req, res) => {
     const row = ownEntry(req);
-    requireToday(row);
+    requireEditable(row);
     db.prepare('DELETE FROM mood_entries WHERE id = ?').run(row.id);
     res.status(204).end();
   });

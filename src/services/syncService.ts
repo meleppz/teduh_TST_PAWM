@@ -77,6 +77,7 @@ type MoodRow = {
   emotions: string;
   contexts: string;
   created_at: string;
+  entered_at: string | null;
 };
 
 const moodBody = (row: MoodRow) => ({
@@ -111,7 +112,13 @@ async function pushMoodCreates(db: Db, t: string): Promise<number> {
       WHERE s.local_id IS NULL ORDER BY m.created_at`,
   );
   for (const row of rows) {
-    const sent = await attempt(() => api.createMoodEntry(t, { ...moodBody(row), recordedAt: row.created_at }));
+    const sent = await attempt(() =>
+      api.createMoodEntry(t, {
+        ...moodBody(row),
+        recordedAt: row.created_at,
+        ...(row.entered_at ? { enteredAt: row.entered_at } : {}),
+      }),
+    );
     await markSent(db, 'mood', row.id, sent === SKIP ? null : sent.id);
   }
   return rows.length;
@@ -210,13 +217,15 @@ async function restoreFromServer(db: Db, t: string): Promise<number> {
     await db.withTransactionAsync(async () => {
       for (const entry of missing) {
         const result = await db.runAsync(
-          'INSERT INTO mood_entries (mood, energy, emotions, contexts, day, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          `INSERT INTO mood_entries (mood, energy, emotions, contexts, day, created_at, entered_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           entry.mood,
           entry.energy,
           JSON.stringify(entry.emotions),
           JSON.stringify(entry.contexts),
           localDay(new Date(entry.createdAt)),
           entry.createdAt,
+          entry.enteredAt ?? null,
         );
         await markSent(db, 'mood', result.lastInsertRowId, entry.id);
       }

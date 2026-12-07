@@ -7,7 +7,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Palette, Radius, Type } from '@/constants/theme';
 import { deleteMoodEntry, getEntryById, type MoodEntry } from '@/services/moodService';
-import { formatTimeId } from '@/utils/date';
+import { formatDateId, formatTimeId } from '@/utils/date';
 
 export default function DeleteCheckInScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +38,12 @@ export default function DeleteCheckInScreen() {
     }
   };
 
-  const time = entry ? formatTimeId(new Date(entry.createdAt)) : null;
+  // A backfilled check-in is named by its day, the others by their time today.
+  const which = !entry
+    ? 'ini'
+    : entry.enteredAt
+      ? `untuk ${formatDateId(new Date(entry.createdAt))}`
+      : `hari ini pukul ${formatTimeId(new Date(entry.createdAt))}`;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -48,9 +53,7 @@ export default function DeleteCheckInScreen() {
           Hapus check-in ini?
         </Text>
         <Text style={Type.bodyLg}>
-          {time
-            ? `Catatan hari ini pukul ${time} akan terhapus dari ponselmu. Kamu nggak bisa mengembalikannya.`
-            : 'Catatan ini akan terhapus dari ponselmu. Kamu nggak bisa mengembalikannya.'}
+          {`Catatan ${which} akan terhapus dari ponselmu. Kamu nggak bisa mengembalikannya.`}
         </Text>
         <Button label="Tetap simpan" onPress={() => router.back()} />
         <Button variant="danger" label="Ya, hapus check-in" onPress={onDelete} disabled={deleting} />

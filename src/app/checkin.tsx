@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,11 +13,16 @@ import { Palette, Type } from '@/constants/theme';
 import { CONTEXTS, EMOTIONS, ENERGY_LEVELS, type MoodValue } from '@/data/labels';
 import { mascotForMood } from '@/data/mascot';
 import { addMoodEntry } from '@/services/moodService';
+import { formatDateId, localDay, parseDay } from '@/utils/date';
 
 const toggle = (list: string[], item: string) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
 export default function CheckInScreen() {
+  // `day` is set when filling in a missed day from Riwayat; without it the check-in is for today.
+  const { day } = useLocalSearchParams<{ day?: string }>();
+  const pastDay = day && day !== localDay() ? formatDateId(parseDay(day)) : null;
+
   const [mood, setMood] = useState<MoodValue | null>(null);
   const [energy, setEnergy] = useState<number | null>(null);
   const [emotions, setEmotions] = useState<string[]>([]);
@@ -34,7 +39,7 @@ export default function CheckInScreen() {
     if (saving) return;
     setSaving(true);
     try {
-      await addMoodEntry({ mood, energy, emotions, contexts });
+      await addMoodEntry({ mood, energy, emotions, contexts }, new Date(), day);
       setSavedMood(mood);
     } catch (error) {
       console.warn('Gagal menyimpan check-in', error);
@@ -45,7 +50,7 @@ export default function CheckInScreen() {
   };
 
   if (savedMood !== null) {
-    return <SavedView mood={savedMood} />;
+    return <SavedView mood={savedMood} pastDay={pastDay} />;
   }
 
   return (
@@ -55,9 +60,11 @@ export default function CheckInScreen() {
         <View style={styles.headingRow}>
           <View style={styles.headingText}>
             <Text accessibilityRole="header" style={Type.heading}>
-              Gimana perasaanmu?
+              {pastDay ? 'Gimana perasaanmu waktu itu?' : 'Gimana perasaanmu?'}
             </Text>
-            <Text style={Type.body}>Nggak ada jawaban yang salah.</Text>
+            <Text style={pastDay ? Type.bodyBold : Type.body}>
+              {pastDay ? `Mengisi untuk ${pastDay}` : 'Nggak ada jawaban yang salah.'}
+            </Text>
           </View>
           {/* The mascot answers your choice, one small moment of life on this screen. */}
           <Mascot name={mood === null ? 'shining' : mascotForMood(mood)} width={84} pop />
@@ -125,7 +132,7 @@ export default function CheckInScreen() {
   );
 }
 
-function SavedView({ mood }: { mood: MoodValue }) {
+function SavedView({ mood, pastDay }: { mood: MoodValue; pastDay: string | null }) {
   const low = mood <= 2;
 
   return (
@@ -134,10 +141,12 @@ function SavedView({ mood }: { mood: MoodValue }) {
       <ScrollView contentContainerStyle={[styles.content, styles.savedContent]}>
         <Mascot name={mood >= 4 ? 'shining' : 'hug'} width={140} pop />
         <Text accessibilityRole="header" style={Type.display}>
-          {'Makasih sudah\ncerita hari ini.'}
+          {pastDay ? 'Makasih sudah\nmelengkapinya.' : 'Makasih sudah\ncerita hari ini.'}
         </Text>
         <Text style={Type.bodyLg}>
-          Check-in kamu tersimpan di ponselmu. Apa pun yang kamu rasakan, itu boleh.
+          {pastDay
+            ? `Check-in untuk ${pastDay} tersimpan. Hari ini kamu masih bisa mengubahnya.`
+            : 'Check-in kamu tersimpan di ponselmu. Apa pun yang kamu rasakan, itu boleh.'}
         </Text>
         <MoodScale value={mood} />
         {low ? (
@@ -149,7 +158,11 @@ function SavedView({ mood }: { mood: MoodValue }) {
             onAction={() => router.replace('/coping')}
           />
         ) : null}
-        <Button variant="outline" label="Kembali ke Beranda" onPress={() => router.replace('/')} />
+        <Button
+          variant="outline"
+          label={pastDay ? 'Kembali ke Riwayat' : 'Kembali ke Beranda'}
+          onPress={() => (pastDay ? router.back() : router.replace('/'))}
+        />
       </ScrollView>
     </SafeAreaView>
   );

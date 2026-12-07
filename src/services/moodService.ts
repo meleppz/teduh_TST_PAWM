@@ -1,5 +1,5 @@
 import type { MoodValue } from '@/data/labels';
-import { localDay } from '@/utils/date';
+import { addDays, localDay, parseDay } from '@/utils/date';
 
 import { getDb } from './db';
 import { markMoodDeleted, markMoodEdited, requestSync } from './syncService';
@@ -12,9 +12,28 @@ export type MoodEntry = {
   contexts: string[];
   /** Local calendar day, `YYYY-MM-DD`. */
   day: string;
-  /** ISO timestamp. */
+  /** ISO timestamp. For a backfilled check-in the clock time is not meaningful, only the day. */
   createdAt: string;
+  /** Set only when it was filled in for an earlier day: when it was typed in. */
+  enteredAt: string | null;
 };
+
+/** How many days back a missed check-in can still be filled in (the server uses the same number). */
+export const BACKFILL_DAYS = 7;
+
+/** The days before today that can still be filled in, newest first. */
+export function backfillDays(now: Date = new Date()): string[] {
+  return Array.from({ length: BACKFILL_DAYS }, (_, i) => localDay(addDays(now, -(i + 1))));
+}
+
+/**
+ * FR-10: a check-in can be changed or deleted on the day it was made. A backfilled one counts as
+ * made on the day it was typed in, so a mistake can be fixed right away.
+ */
+export function canEditEntry(entry: Pick<MoodEntry, 'day' | 'enteredAt'>, now: Date = new Date()): boolean {
+  const today = localDay(now);
+  return entry.day === today || (entry.enteredAt !== null && localDay(new Date(entry.enteredAt)) === today);
+}
 
 export type NewMoodEntry = {
   mood: number;
@@ -31,6 +50,7 @@ type Row = {
   contexts: string;
   day: string;
   created_at: string;
+  entered_at: string | null;
 };
 
 function toEntry(row: Row): MoodEntry {
@@ -42,29 +62,51 @@ function toEntry(row: Row): MoodEntry {
     contexts: JSON.parse(row.contexts) as string[],
     day: row.day,
     createdAt: row.created_at,
+    enteredAt: row.entered_at,
   };
 }
 
 const inRange = (value: number) => Number.isInteger(value) && value >= 1 && value <= 5;
 
-/** Validates and stores a check-in (FR-08, FR-09). */
-export async function addMoodEntry(input: NewMoodEntry, now: Date = new Date()): Promise<MoodEntry> {
+/**
+ * Validates and stores a check-in (FR-08, FR-09). Pass `forDay` (`YYYY-MM-DD`) to fill in a missed
+ * day, at most BACKFILL_DAYS back. Future days are refused.
+ */
+export async function addMoodEntry(
+  input: NewMoodEntry,
+  now: Date = new Date(),
+  forDay?: string,
+): Promise<MoodEntry> {
   if (!inRange(input.mood)) throw new Error('Skor mood harus 1 sampai 5.');
   if (input.energy !== null && !inRange(input.energy)) {
     throw new Error('Skor energi harus 1 sampai 5.');
   }
 
+  let when = now;
+  let enteredAt: string | null = null;
+  if (forDay && forDay !== localDay(now)) {
+    if (!backfillDays(now).includes(forDay)) {
+      throw new Error(`Check-in hanya bisa diisi sampai ${BACKFILL_DAYS} hari ke belakang.`);
+    }
+    // That day, with the present clock time so that two entries never share a moment.
+    when = parseDay(forDay);
+    when.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+    enteredAt = now.toISOString();
+  }
+
   const db = await getDb();
-  const day = localDay(now);
-  const createdAt = now.toISOString();
+  const day = localDay(when);
+  const createdAt = when.toISOString();
   const result = await db.runAsync(
-    'INSERT INTO mood_entries (mood, energy, emotions, contexts, day, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    `INSERT INTO mood_entries (mood, energy, emotions, contexts, day, created_at, entered_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     input.mood,
     input.energy,
     JSON.stringify(input.emotions),
     JSON.stringify(input.contexts),
     day,
     createdAt,
+    enteredAt,
   );
   requestSync();
 
@@ -76,6 +118,7 @@ export async function addMoodEntry(input: NewMoodEntry, now: Date = new Date()):
     contexts: input.contexts,
     day,
     createdAt,
+    enteredAt,
   };
 }
 
@@ -134,8 +177,7 @@ export async function getEntryById(id: number): Promise<MoodEntry | null> {
 async function requireEditableEntry(id: number, now: Date): Promise<MoodEntry> {
   const entry = await getEntryById(id);
   if (!entry) throw new Error('Check-in tidak ditemukan.');
-  // FR-10: only check-ins of the same day can be changed or deleted.
-  if (entry.day !== localDay(now)) {
+  if (!canEditEntry(entry, now)) {
     throw new Error('Check-in hanya bisa diubah atau dihapus pada hari yang sama.');
   }
   return entry;

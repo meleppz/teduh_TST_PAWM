@@ -11,7 +11,7 @@ import { Mascot } from '@/components/Mascot';
 import { TabHeader } from '@/components/ScreenHeader';
 import { MoodColors, moodColor, Palette, Type } from '@/constants/theme';
 import { useHistoryData } from '@/hooks/use-history-data';
-import { getLatestEntryForDay, type MoodEntry } from '@/services/moodService';
+import { BACKFILL_DAYS, backfillDays, getLatestEntryForDay, type MoodEntry } from '@/services/moodService';
 import type { Assessment } from '@/services/who5Service';
 import {
   formatMonthYear,
@@ -20,6 +20,7 @@ import {
   formatTimeId,
   formatWeekRange,
   localDay,
+  parseDay,
   weekDays,
 } from '@/utils/date';
 import { entrySummary } from '@/utils/entry';
@@ -65,6 +66,8 @@ export default function RiwayatScreen() {
             ) : (
               <MonthChart now={now} averages={averages} />
             )}
+
+            {!loading ? <MissedDays now={now} averages={averages} /> : null}
 
             {recent.length > 0 ? <Text style={Type.subheading}>Check-in terbaru</Text> : null}
             {recent.map((entry) => (
@@ -176,6 +179,29 @@ function MonthChart({ now, averages }: { now: Date; averages: Record<string, num
   );
 }
 
+/** Recent days without a check-in, each one a shortcut to fill it in. */
+function MissedDays({ now, averages }: { now: Date; averages: Record<string, number> }) {
+  const missed = backfillDays(now).filter((day) => averages[day] === undefined);
+  if (missed.length === 0) return null;
+
+  return (
+    <>
+      <Text style={Type.subheading}>Ada yang terlewat?</Text>
+      <Text style={Type.body}>{`Kamu bisa mengisi sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}</Text>
+      <View style={styles.chips}>
+        {missed.map((day) => (
+          <Chip
+            key={day}
+            label={formatRelativeDay(parseDay(day), now)}
+            selected={false}
+            onPress={() => router.push({ pathname: '/checkin', params: { day } })}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+
 function RecentCard({ entry }: { entry: MoodEntry }) {
   const date = new Date(entry.createdAt);
   const open = () => router.push({ pathname: '/checkin/[id]', params: { id: String(entry.id) } });
@@ -184,7 +210,7 @@ function RecentCard({ entry }: { entry: MoodEntry }) {
   return (
     <InfoCard
       fill={MoodColors[entry.mood].tint}
-      title={`${formatRelativeDay(date)} · ${formatTimeId(date)}`}
+      title={`${formatRelativeDay(date)} · ${entry.enteredAt ? 'diisi belakangan' : formatTimeId(date)}`}
       body={entrySummary(entry)}
       onPress={open}
     />

@@ -195,6 +195,9 @@ paths:
         `recordedAt` opsional, dipakai aplikasi saat mengirim check-in yang dibuat offline.
         Waktu itu juga menjadi identitas check-in: mengirim `recordedAt` yang sama dua kali
         mengembalikan check-in yang sudah tersimpan (200), bukan duplikat.
+        Waktu di masa depan ditolak. Untuk mengisi hari yang terlewat (maksimal 7 hari ke belakang),
+        kirim juga `enteredAt` (waktu pengisian). Check-in seperti itu masih bisa diubah atau dihapus
+        pada hari pengisiannya.
       requestBody:
         required: true
         content:
@@ -1175,6 +1178,10 @@ components:
         recordedAt:
           type: string
           format: date-time
+        enteredAt:
+          type: string
+          format: date-time
+          description: Hanya untuk mengisi hari sebelumnya. Waktu pengisian, wajib bersama `recordedAt`.
       example:
         mood: 4
         energy: 3
@@ -1231,6 +1238,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        enteredAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Terisi hanya untuk check-in yang diisi belakangan.
       example:
         id: 12
         mood: 4

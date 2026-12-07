@@ -33,6 +33,7 @@ export type ServerMoodEntry = {
   contexts: string[];
   day: string;
   createdAt: string;
+  enteredAt?: string | null;
 };
 
 export type MoodEntryBody = {
@@ -152,7 +153,7 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
     // The calls below only run when the user turned on "Cadangkan ke server".
 
     /** `recordedAt` is the identity of a check-in: sending it again returns the stored one. */
-    createMoodEntry: (token: string, body: MoodEntryBody & { recordedAt: string }) =>
+    createMoodEntry: (token: string, body: MoodEntryBody & { recordedAt: string; enteredAt?: string }) =>
       request<ServerMoodEntry>('/mood-entries', { method: 'POST', token, body }),
 
     updateMoodEntry: (token: string, id: number, body: MoodEntryBody) =>

@@ -23,7 +23,9 @@ const SCHEMA = `
     emotions TEXT NOT NULL DEFAULT '[]',
     contexts TEXT NOT NULL DEFAULT '[]',
     day TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    -- Only for a check-in filled in for an earlier day: when it was actually typed in.
+    entered_at TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_mood_entries_day ON mood_entries (day);
 
@@ -79,7 +81,7 @@ const SCHEMA = `
 
 /** The tables that hold a person's data, with the columns that are copied between databases. */
 const TABLES: Record<string, string[]> = {
-  mood_entries: ['mood', 'energy', 'emotions', 'contexts', 'day', 'created_at'],
+  mood_entries: ['mood', 'energy', 'emotions', 'contexts', 'day', 'created_at', 'entered_at'],
   wellbeing_assessments: ['score', 'answers', 'created_at'],
   coping_sessions: ['technique_id', 'emotion', 'mood_before', 'mood_after', 'completed', 'created_at'],
   journal_notes: ['title', 'body', 'created_at', 'updated_at'],
@@ -96,9 +98,18 @@ export function databaseNameFor(userId: string | null): string {
   return `teduh-${userId.replace(/[^a-zA-Z0-9_-]/g, '_')}.db`;
 }
 
+/** Columns added after the first version: a database that is already on a phone gets them here. */
+async function addMissingColumns(db: SQLite.SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(mood_entries)');
+  if (!columns.some((column) => column.name === 'entered_at')) {
+    await db.execAsync('ALTER TABLE mood_entries ADD COLUMN entered_at TEXT');
+  }
+}
+
 async function openNamed(name: string): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(name);
   await db.execAsync(SCHEMA);
+  await addMissingColumns(db);
   return db;
 }
 

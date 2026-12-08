@@ -67,6 +67,8 @@ const SCHEMA = `
     local_id INTEGER NOT NULL,
     server_id INTEGER,
     dirty INTEGER NOT NULL DEFAULT 0,
+    -- When the unsent edit was made.
+    changed_at TEXT,
     PRIMARY KEY (kind, local_id)
   );
   CREATE INDEX IF NOT EXISTS idx_sync_map_server ON sync_map (kind, server_id);
@@ -75,6 +77,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS sync_deletes (
     kind TEXT NOT NULL,
     server_id INTEGER NOT NULL,
+    changed_at TEXT,
     PRIMARY KEY (kind, server_id)
   );
 `;
@@ -100,9 +103,16 @@ export function databaseNameFor(userId: string | null): string {
 
 /** Columns added after the first version: a database that is already on a phone gets them here. */
 async function addMissingColumns(db: SQLite.SQLiteDatabase): Promise<void> {
-  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(mood_entries)');
-  if (!columns.some((column) => column.name === 'entered_at')) {
-    await db.execAsync('ALTER TABLE mood_entries ADD COLUMN entered_at TEXT');
+  const added = [
+    ['mood_entries', 'entered_at'],
+    ['sync_map', 'changed_at'],
+    ['sync_deletes', 'changed_at'],
+  ];
+  for (const [table, name] of added) {
+    const columns = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
+    if (!columns.some((column) => column.name === name)) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT`);
+    }
   }
 }
 

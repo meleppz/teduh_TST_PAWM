@@ -35,6 +35,9 @@ export function authRoutes({ db, config }) {
 
   router.post('/auth/register', async (req, res) => {
     const body = parse(registerSchema, req.body);
+    // Hashed first: with no `await` between the check and the insert, two requests for the same
+    // email cannot both pass the check.
+    const passwordHash = await hashPassword(body.password);
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(body.email)) {
       throw conflict('EMAIL_TAKEN', 'Email ini sudah terdaftar.');
     }
@@ -42,7 +45,7 @@ export function authRoutes({ db, config }) {
     const id = randomUUID();
     db.prepare(
       'INSERT INTO users (id, email, password_hash, role, display_name, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).run(id, body.email, await hashPassword(body.password), 'user', body.displayName, new Date().toISOString());
+    ).run(id, body.email, passwordHash, 'user', body.displayName, new Date().toISOString());
 
     const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     res.status(201).json({ token: signToken(config, row), user: publicUser(row) });

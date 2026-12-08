@@ -4,7 +4,14 @@ import { AppState } from 'react-native';
 import { API_URL } from '@/config';
 import { ApiError, type AuthUser } from '@/services/api';
 import { api } from '@/services/apiClient';
-import { clearSession, loadAuth, saveSession, saveUser, setGuest } from '@/services/authStorage';
+import {
+  clearSession,
+  loadAuth,
+  saveOnboarded,
+  saveSession,
+  saveUser,
+  setGuest,
+} from '@/services/authStorage';
 import { claimGuestData, deleteOwnerDatabase, switchDatabaseOwner } from '@/services/db';
 import { cancelAllReminders, syncReminders } from '@/services/reminderService';
 import { requestSync, setSyncToken } from '@/services/syncService';
@@ -19,6 +26,11 @@ export type AuthStatus = 'loading' | 'signedOut' | 'guest' | 'signedIn';
 
 type AuthValue = {
   status: AuthStatus;
+  /** False until the introduction was seen: a new phone starts there, before the login screen. */
+  onboarded: boolean;
+  finishOnboarding: () => Promise<void>;
+  /** Shows the introduction again (used from a development-only button). */
+  replayOnboarding: () => void;
   user: AuthUser | null;
   token: string | null;
   /** The name to greet, or an empty string when there is none. */
@@ -43,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [onboarded, setOnboarded] = useState(false);
 
   const finishSignOut = useCallback(async () => {
     await clearSession();
@@ -60,6 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       const saved = await loadAuth();
       if (!active) return;
+
+      // A phone that already has a session used Teduh before: it skips the introduction.
+      const hasSession = !!(saved.token && saved.user) || saved.guest;
+      if (hasSession && !saved.onboarded) void saveOnboarded();
+      setOnboarded(saved.onboarded || hasSession);
 
       if (saved.token && saved.user) {
         // Open this account's own data before any screen asks for it.
@@ -148,6 +166,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
+  const finishOnboarding = useCallback(async () => {
+    await saveOnboarded();
+    setOnboarded(true);
+  }, []);
+
+  const replayOnboarding = useCallback(() => setOnboarded(false), []);
+
   const signOut = useCallback(async () => {
     await finishSignOut();
     // Reminders belong to the person who set them; the next person sets their own.
@@ -171,6 +196,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthValue>(
     () => ({
       status,
+      onboarded,
+      finishOnboarding,
+      replayOnboarding,
       user,
       token,
       displayName: user?.displayName ?? '',
@@ -181,7 +209,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       leaveGuest,
       deleteAccount,
     }),
-    [status, user, token, signIn, register, signOut, continueAsGuest, leaveGuest, deleteAccount],
+    [
+      status,
+      onboarded,
+      finishOnboarding,
+      replayOnboarding,
+      user,
+      token,
+      signIn,
+      register,
+      signOut,
+      continueAsGuest,
+      leaveGuest,
+      deleteAccount,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

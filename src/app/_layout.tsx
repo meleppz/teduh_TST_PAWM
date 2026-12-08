@@ -34,12 +34,13 @@ export default function RootLayout() {
 }
 
 /**
- * Chooses what the user can reach. Without a session only the login and register screens exist;
+ * Chooses what the user can reach. A new phone sees only the introduction until it is finished.
+ * Without a session only the login and register screens exist;
  * with a session (or as a guest) only the app screens exist. Expo Router redirects by itself
  * when the answer changes, for example right after logging in or out.
  */
 function Navigator() {
-  const { status } = useAuth();
+  const { status, onboarded } = useAuth();
   const ready = status !== 'loading';
   const signedOut = status === 'signedOut';
 
@@ -55,7 +56,10 @@ function Navigator() {
         headerShown: false,
         contentStyle: { backgroundColor: Palette.background },
       }}>
-      <Stack.Protected guard={!signedOut}>
+      <Stack.Protected guard={!onboarded}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={onboarded && !signedOut}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="checkin" />
         <Stack.Screen name="checkin/[id]" />
@@ -75,9 +79,8 @@ function Navigator() {
         <Stack.Screen name="privasi/terhapus" />
         <Stack.Screen name="krisis" />
         <Stack.Screen name="wawasan" />
-        <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={signedOut}>
+      <Stack.Protected guard={onboarded && signedOut}>
         <Stack.Screen name="masuk" />
         <Stack.Screen name="daftar" />
       </Stack.Protected>

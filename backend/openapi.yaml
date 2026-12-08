@@ -341,7 +341,10 @@ paths:
       tags:
         - Check-in mood
       summary: Ubah check-in hari ini
-      description: Hanya check-in pada hari yang sama yang bisa diubah (`ENTRY_LOCKED` bila bukan).
+      description: >
+        Hanya check-in pada hari yang sama yang bisa diubah (`ENTRY_LOCKED` bila bukan). Aplikasi yang
+        baru tersambung boleh menyertakan `changedAt` (ISO 8601), yaitu waktu perubahan dibuat di ponsel,
+        paling lama 7 hari yang lalu. Aturan hari yang sama lalu dinilai pada waktu itu.
       requestBody:
         required: true
         content:
@@ -382,6 +385,14 @@ paths:
       tags:
         - Check-in mood
       summary: Hapus check-in hari ini
+      parameters:
+        - name: changedAt
+          in: query
+          required: false
+          description: Waktu penghapusan dibuat di ponsel, bila baru terkirim kemudian (paling lama 7 hari).
+          schema:
+            type: string
+            format: date-time
       responses:
         "204":
           description: Terhapus
@@ -998,8 +1009,8 @@ paths:
         - API kelompok lain
       summary: Indeks wellbeing agregat anonim
       description: >
-        Rata-rata seluruh pengguna. Bila kurang dari 5 pengguna punya data pada periode itu, `available`
-        bernilai false dan angkanya null.
+        Rata-rata seluruh pengguna. Tiap rata-rata hanya diisi bila minimal 5 pengguna menyumbang data
+        untuk rata-rata itu; bila tidak, nilainya null. Bila keduanya null, `available` bernilai false.
       security:
         - ApiKeyAuth: []
       parameters:

@@ -8,9 +8,11 @@ import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
 import { StackHeader } from '@/components/ScreenHeader';
 import { Palette, Type } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 
 export default function PrivacyScreen() {
   const version = Constants.expoConfig?.version ?? '1.0';
+  const { replayOnboarding } = useAuth();
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -41,6 +43,10 @@ export default function PrivacyScreen() {
         </Text>
         <Text style={Type.caption}>{`Teduh · Versi ${version}`}</Text>
         <Button variant="danger" label="Hapus semua data" onPress={() => router.push('/privasi/hapus')} />
+        {/* Only in development builds, to look at the introduction again. Not in the APK. */}
+        {__DEV__ ? (
+          <Button variant="outline" label="Lihat onboarding (mode dev)" onPress={replayOnboarding} />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

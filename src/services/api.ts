@@ -156,11 +156,15 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
     createMoodEntry: (token: string, body: MoodEntryBody & { recordedAt: string; enteredAt?: string }) =>
       request<ServerMoodEntry>('/mood-entries', { method: 'POST', token, body }),
 
-    updateMoodEntry: (token: string, id: number, body: MoodEntryBody) =>
+    /** `changedAt` is when the change was made on the phone, which may be before it is sent. */
+    updateMoodEntry: (token: string, id: number, body: MoodEntryBody & { changedAt?: string }) =>
       request<ServerMoodEntry>(`/mood-entries/${id}`, { method: 'PATCH', token, body }),
 
-    deleteMoodEntry: (token: string, id: number) =>
-      request<void>(`/mood-entries/${id}`, { method: 'DELETE', token }),
+    deleteMoodEntry: (token: string, id: number, changedAt?: string) =>
+      request<void>(`/mood-entries/${id}${changedAt ? `?changedAt=${encodeURIComponent(changedAt)}` : ''}`, {
+        method: 'DELETE',
+        token,
+      }),
 
     listMoodEntries: (token: string) => request<ServerMoodEntry[]>('/mood-entries?limit=200', { token }),
 

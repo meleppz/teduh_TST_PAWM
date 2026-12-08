@@ -17,19 +17,25 @@ export function signToken(config, user) {
   });
 }
 
-/** Requires `Authorization: Bearer <jwt>` and puts `{ id, role }` on `req.user` (FR-01, FR-02). */
-export function requireAuth(config) {
+/**
+ * Requires `Authorization: Bearer <jwt>` and puts `{ id, role }` on `req.user` (FR-01, FR-02).
+ * The token of a deleted account is refused, even before it expires (FR-06).
+ */
+export function requireAuth(config, db) {
+  const exists = db.prepare('SELECT 1 FROM users WHERE id = ?');
   return (req, _res, next) => {
     const header = req.get('authorization') ?? '';
     const [scheme, token] = header.split(' ');
     if (scheme?.toLowerCase() !== 'bearer' || !token) return next(unauthorized());
+    let payload;
     try {
-      const payload = jwt.verify(token, config.jwtSecret);
-      req.user = { id: payload.sub, role: payload.role };
-      return next();
+      payload = jwt.verify(token, config.jwtSecret);
     } catch {
       return next(unauthorized('Token tidak valid atau sudah kedaluwarsa.'));
     }
+    if (!exists.get(payload.sub)) return next(unauthorized('Akun ini sudah dihapus.'));
+    req.user = { id: payload.sub, role: payload.role };
+    return next();
   };
 }
 

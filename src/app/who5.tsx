@@ -1,14 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
 import { ProgressBar } from '@/components/ProgressBar';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, layout, Loading } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
 import {
   daysUntilNext,
   getLatestAssessment,
@@ -42,40 +43,41 @@ export default function Who5GateScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen>
       <StackHeader title="WHO-5" />
-      {gate.loading ? null : gate.latest && gate.daysLeft > 0 ? (
+      {gate.loading ? (
+        <Loading />
+      ) : gate.latest && gate.daysLeft > 0 ? (
         <Locked latest={gate.latest} daysLeft={gate.daysLeft} />
       ) : (
         <Intro />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 function Intro() {
   return (
     <>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Mascot name="hug" width={110} />
-        <Text accessibilityRole="header" style={Type.title}>
-          {'Dua minggu ini,\ngimana kabarmu?'}
-        </Text>
-        <Text style={Type.bodyLg}>
-          WHO-5 berisi 5 pertanyaan singkat tentang keseharianmu dalam 2 minggu terakhir.
-        </Text>
+      <ScrollView contentContainerStyle={layout.content}>
+        <CenterHero
+          mascot="wave"
+          width={170}
+          title={'Dua minggu ini,\ngimana kabarmu?'}
+          body="WHO-5 berisi 5 pertanyaan singkat tentang keseharianmu dalam 2 minggu terakhir."
+        />
         <InfoCard
           tone="yellow"
           title="Sekitar 2 menit"
           body="Bisa diisi setiap 14 hari. Nggak ada jawaban benar atau salah."
         />
-        <Text style={Type.body}>
+        <Text style={[Type.soft, layout.centerText]}>
           Hasilnya membantu kamu berefleksi, bukan pengganti penilaian profesional.
         </Text>
       </ScrollView>
-      <View style={styles.actionBar}>
+      <ActionBar>
         <Button label="Mulai WHO-5" onPress={() => router.push('/who5/isi')} />
-      </View>
+      </ActionBar>
     </>
   );
 }
@@ -84,23 +86,22 @@ function Locked({ latest, daysLeft }: { latest: Assessment; daysLeft: number }) 
   const filledDays = WHO5_INTERVAL_DAYS - daysLeft;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Mascot name="hug" width={100} />
-      <Text accessibilityRole="header" style={Type.title}>
-        {`Sampai ketemu\n${daysLeft} hari lagi.`}
-      </Text>
-      <Text style={Type.bodyLg}>
-        {`Terakhir diisi ${formatDayMonth(new Date(latest.createdAt))}. WHO-5 berikutnya terbuka ${formatDayMonth(nextAvailableAt(latest))}.`}
-      </Text>
-      <ProgressBar
-        value={filledDays}
-        max={WHO5_INTERVAL_DAYS}
-        accessibilityLabel={`${filledDays} dari ${WHO5_INTERVAL_DAYS} hari`}
+    <ScrollView contentContainerStyle={layout.content}>
+      <CenterHero
+        mascot="sleep"
+        width={170}
+        title={`Sampai ketemu\n${daysLeft} hari lagi.`}
+        body={`Terakhir diisi ${formatDayMonth(new Date(latest.createdAt))}. WHO-5 berikutnya terbuka ${formatDayMonth(nextAvailableAt(latest))}.`}
       />
-      <InfoCard
-        title="Nggak perlu buru-buru"
-        body="Sambil menunggu, kamu tetap bisa mencatat mood harian."
-      />
+      <Card style={styles.wait}>
+        <Text style={Type.soft}>{`${filledDays} dari ${WHO5_INTERVAL_DAYS} hari`}</Text>
+        <ProgressBar
+          value={filledDays}
+          max={WHO5_INTERVAL_DAYS}
+          accessibilityLabel={`${filledDays} dari ${WHO5_INTERVAL_DAYS} hari`}
+        />
+      </Card>
+      <InfoCard title="Nggak perlu buru-buru" body="Sambil menunggu, kamu tetap bisa mencatat mood harian." />
       <Button label="Lihat hasil terakhir" onPress={() => router.push('/who5/hasil')} />
       <Button variant="outline" label="Kembali ke Beranda" onPress={() => router.replace('/')} />
     </ScrollView>
@@ -108,12 +109,5 @@ function Locked({ latest, daysLeft }: { latest: Assessment; daysLeft: number }) 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
+  wait: { padding: 18, gap: 10 },
 });

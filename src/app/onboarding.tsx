@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { MoodScale } from '@/components/checkin/MoodScale';
-import { Icon } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, layout, Pill } from '@/components/ui/parts';
+import { Screen, type Sky } from '@/components/ui/Screen';
 import { Palette, Radius, Tones, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -34,6 +35,9 @@ const PAGES = [
   },
 ];
 
+/** Each page, and the reminder offer after them, has its own sky. */
+const SKIES: Sky[] = ['morning', 'calm', 'shine', 'morning'];
+
 /** Three short introductions, then the offer of a daily reminder (Figma O1–O3 and OP). */
 export default function OnboardingScreen() {
   const { finishOnboarding } = useAuth();
@@ -52,7 +56,7 @@ export default function OnboardingScreen() {
   }, [step]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky={SKIES[step]}>
       <View style={styles.header}>
         <Text style={Type.title}>teduh</Text>
       </View>
@@ -60,22 +64,22 @@ export default function OnboardingScreen() {
       {page ? (
         <>
           {/* The key starts every page at the top. */}
-          <ScrollView key={step} contentContainerStyle={styles.content}>
+          <ScrollView key={step} contentContainerStyle={[layout.content, styles.content]}>
             <Steps current={step} />
             <Illustration step={step} />
-            <Text accessibilityRole="header" style={Type.display}>
+            <Text accessibilityRole="header" style={[Type.hero, layout.centerText]}>
               {page.title}
             </Text>
-            <Text style={Type.bodyLg}>{page.body}</Text>
+            <Text style={[Type.bodyLg, layout.centerText]}>{page.body}</Text>
           </ScrollView>
-          <View style={styles.actionBar}>
+          <ActionBar>
             <Button label={page.action} onPress={() => setStep(step + 1)} />
-          </View>
+          </ActionBar>
         </>
       ) : (
         <ReminderOffer onDone={finishOnboarding} />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -96,25 +100,25 @@ function Steps({ current }: { current: number }) {
 function Illustration({ step }: { step: number }) {
   if (step === 0) {
     return (
-      <View style={[styles.illustration, styles.white]}>
-        <Mascot name="shining" width={144} pop />
+      <View style={styles.illustration}>
+        <Mascot name="wave" width={200} pop />
         <MoodScale value={4} highlight />
-        <Text style={Type.body}>Semua perasaan boleh hadir.</Text>
+        <Pill label="Semua perasaan boleh hadir." />
       </View>
     );
   }
   if (step === 1) {
     return (
-      <View style={[styles.illustration, styles.privacy]}>
-        <Icon name="lock" />
-        <Text style={Type.bodyLgBold}>Privat, tanpa perlu akun.</Text>
+      <View style={styles.illustration}>
+        <Mascot name="lock" width={220} pop />
+        <Pill label="Privat, tanpa perlu akun." />
       </View>
     );
   }
   return (
-    <View style={[styles.illustration, styles.calm]}>
-      <Mascot name="hug" width={160} pop />
-      <Text style={Type.bodyLgBold}>Pelan-pelan juga boleh.</Text>
+    <View style={styles.illustration}>
+      <Mascot name="breathe" width={220} pop />
+      <Pill label="Pelan-pelan juga boleh." />
     </View>
   );
 }
@@ -142,20 +146,24 @@ function ReminderOffer({ onDone }: { onDone: () => Promise<void> }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Icon name="notification" />
-      <Text accessibilityRole="header" style={Type.display}>
-        {'Mau diingatkan\nuntuk jeda?'}
-      </Text>
-      <Text style={Type.bodyLg}>
-        Satu pengingat hangat tiap hari. Kamu bisa ubah atau matikan kapan saja.
-      </Text>
-      <View style={styles.preview}>
-        <Text style={Type.subheading}>
-          {`Pukul ${formatReminderTime(DEFAULT_REMINDERS.hour, DEFAULT_REMINDERS.minute)}`}
-        </Text>
-        <Text style={Type.body}>{`“${DAILY_REMINDER_BODY}”`}</Text>
-      </View>
+    <ScrollView contentContainerStyle={[layout.content, styles.content]}>
+      <CenterHero
+        mascot="bell"
+        title={'Mau diingatkan\nuntuk jeda?'}
+        body="Satu pengingat hangat tiap hari. Kamu bisa ubah atau matikan kapan saja."
+      />
+      {/* How the reminder will look. */}
+      <Card fill={Palette.surface} style={styles.preview}>
+        <View style={styles.previewIcon}>
+          <Mascot name="wave" width={40} />
+        </View>
+        <View style={layout.flex}>
+          <Text style={Type.subheading}>
+            {`Pukul ${formatReminderTime(DEFAULT_REMINDERS.hour, DEFAULT_REMINDERS.minute)}`}
+          </Text>
+          <Text style={Type.body}>{`“${DAILY_REMINDER_BODY}”`}</Text>
+        </View>
+      </Card>
       <Button label="Izinkan pengingat" onPress={allow} disabled={busy} />
       <Button variant="outline" label="Nanti aja" onPress={() => void onDone()} disabled={busy} />
     </ScrollView>
@@ -163,30 +171,19 @@ function ReminderOffer({ onDone }: { onDone: () => Promise<void> }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
   header: { height: 64, paddingHorizontal: 24, paddingTop: 8 },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 24 },
+  content: { gap: 18 },
   steps: { flexDirection: 'row', gap: 8 },
-  step: { flex: 1, height: 6, borderRadius: 3, backgroundColor: Palette.border },
+  step: { flex: 1, height: 6, borderRadius: Radius.pill, backgroundColor: Palette.border },
   stepDone: { backgroundColor: Palette.primary },
-  illustration: {
-    alignSelf: 'stretch',
+  illustration: { alignSelf: 'stretch', alignItems: 'center', gap: 14, minHeight: 260, justifyContent: 'center' },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  previewIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: Radius.sm,
+    backgroundColor: Tones.blueSoft,
     alignItems: 'center',
-    gap: 16,
-    paddingHorizontal: 8,
-    paddingVertical: 16,
-    borderRadius: Radius.lg,
+    justifyContent: 'center',
   },
-  white: { backgroundColor: Palette.surface },
-  privacy: { backgroundColor: Tones.blue, paddingVertical: 48 },
-  calm: { backgroundColor: Tones.yellow },
-  preview: {
-    alignSelf: 'stretch',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Palette.surface,
-  },
-  actionBar: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 },
 });

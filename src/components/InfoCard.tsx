@@ -1,8 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
-import { Radius, Raised, Tones, Type, type Tone } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { Tones, Type, type Tone } from '@/constants/theme';
 
 type Props = {
   title: string;
@@ -20,55 +22,42 @@ type Props = {
   onPress?: () => void;
   /** Cuts the body after this many lines (used for note previews). */
   bodyLines?: number;
+  /** A picture at the right, such as a mood cloud or the mascot. */
+  art?: ReactNode;
 };
 
 export function InfoCard({
   title,
   body,
-  tone = 'blue',
+  tone = 'blueSoft',
   fill,
   actionLabel,
   onAction,
   onPress,
   bodyLines,
+  art,
 }: Props) {
+  // "white" keeps the card's own surface: solid when pressable, see-through when not.
+  const background = fill ?? (tone === 'white' ? undefined : Tones[tone]);
   return (
-    <Pressable
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: fill ?? Tones[tone] },
-        onPress && styles.lifted,
-        pressed && styles.pressed,
-      ]}>
-      <Text style={styles.title}>{title}</Text>
-      <Text numberOfLines={bodyLines} style={styles.body}>
-        {body}
-      </Text>
-      {actionLabel ? <Button variant="secondary" label={actionLabel} onPress={onAction ?? onPress} /> : null}
-      {onPress && !actionLabel ? (
-        <View style={styles.arrow}>
-          <Icon name="arrow-right" />
+    <Card fill={background} onPress={onPress} style={styles.card}>
+      <View style={styles.row}>
+        <View style={styles.text}>
+          <Text style={Type.subheading}>{title}</Text>
+          <Text numberOfLines={bodyLines} style={Type.body}>
+            {body}
+          </Text>
         </View>
-      ) : null}
-    </Pressable>
+        {art}
+        {onPress && !actionLabel ? <Icon name="arrow-right" size={20} /> : null}
+      </View>
+      {actionLabel ? <Button variant="secondary" label={actionLabel} onPress={onAction ?? onPress} /> : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignSelf: 'stretch',
-    alignItems: 'flex-end',
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 22,
-    borderRadius: Radius.lg,
-  },
-  lifted: { ...Raised },
-  pressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.08, elevation: 1 },
-  title: { ...Type.subheading, alignSelf: 'stretch' },
-  body: { ...Type.body, alignSelf: 'stretch' },
-  arrow: { marginTop: -4 },
+  card: { padding: 18, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  text: { flex: 1, gap: 4 },
 });

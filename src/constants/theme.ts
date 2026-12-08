@@ -55,8 +55,8 @@ export const Ramp = {
 } as const;
 
 /**
- * Soft fills for cards that only inform (flat, no elevation): blue is calm information and
- * reflection, yellow is warmth, invitations and good news. Each hue comes in two strengths.
+ * Soft fills for cards that only inform: blue is calm information and reflection,
+ * yellow is warmth, invitations and good news. Each hue comes in two strengths.
  * The two "soft" fills sit halfway between the ramp's 50 and 100 steps.
  */
 export const Tones = {
@@ -71,7 +71,7 @@ export type Tone = keyof typeof Tones;
 /**
  * Mood runs from deep blue to bright yellow: the heavier the day, the deeper the blue;
  * the lighter the day, the warmer the yellow.
- * tint: resting tile and card fill. solid: the chosen tile. strong: dots on charts.
+ * tint: resting tile and card fill. solid: the mood cloud. strong: lines on charts.
  */
 export const MoodColors = {
   1: { tint: Ramp.primary[100], solid: Ramp.primary[300], strong: Ramp.primary[800] },
@@ -87,20 +87,32 @@ export function moodColor(score: number) {
   return MoodColors[key];
 }
 
-/** Corner radii: small for controls, large for cards and panels. */
-export const Radius = { md: 12, lg: 20 } as const;
+/** Corner radii: soft squircles for cards, full pills for anything you press. */
+export const Radius = { sm: 16, md: 20, lg: 26, pill: 999 } as const;
+
+/**
+ * Surfaces over the sky backgrounds. A card that only informs is slightly see-through; a card
+ * you can press is solid white and lifted. Every card has the same thin white rim; chips, buttons
+ * and fields keep the darker hairline.
+ */
+export const Surface = {
+  glass: 'rgba(255,255,255,0.78)',
+  hairline: 'rgba(10,72,122,0.08)',
+  rim: 'rgba(255,255,255,0.7)',
+} as const;
 
 /**
  * Elevation, one rule for the whole app: if you can press it, it is lifted; if it only
- * informs, it is flat. Every lifted surface uses this same tinted shadow and has a solid fill.
+ * informs, it is flat. The shadow is wide, faint and tinted with the text blue.
  */
 export const Raised = {
-  shadowColor: Palette.text,
-  shadowOpacity: 0.18,
-  shadowOffset: { width: 0, height: 4 },
-  shadowRadius: 10,
-  elevation: 4,
-} as const;
+  boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 22, color: 'rgba(10,72,122,0.09)' }],
+};
+
+/** Barely a shadow: keeps the white rim of a flat card visible where the sky is almost white. */
+export const Resting = {
+  boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 18, color: 'rgba(10,72,122,0.06)' }],
+};
 
 export const FontFamily = {
   regular: 'Figtree_400Regular',
@@ -115,15 +127,16 @@ const font = (family: keyof typeof FontFamily, size: number, lineHeight = 1.5) =
   fontFamily: FontFamily[family],
   fontSize: size,
   lineHeight: Math.round(size * lineHeight),
-  color: Palette.text,
+  color: Palette.text as string,
 });
 
 export const Type = {
   // Headings: Qanelas Soft, set tighter than body text.
-  display: font('displayHeavy', 32, 1.25),
-  title: font('displayHeavy', 28, 1.25),
-  heading: font('display', 24, 1.3),
-  subheading: font('displayMedium', 20, 1.3),
+  hero: font('displayHeavy', 40, 1.12),
+  display: font('displayHeavy', 32, 1.2),
+  title: font('displayHeavy', 28, 1.2),
+  heading: font('display', 23, 1.25),
+  subheading: font('displayMedium', 17, 1.3),
   // Body and controls: Figtree.
   bodyLg: font('regular', 16),
   bodyLgBold: font('semibold', 16),
@@ -131,4 +144,8 @@ export const Type = {
   bodyBold: font('semibold', 14),
   caption: font('regular', 12),
   captionBold: font('semibold', 12),
-} as const;
+  // Supporting text, a step quieter than body.
+  soft: { ...font('regular', 13, 1.45), color: 'rgba(10,72,122,0.74)' },
+  // Big numbers. Digits keep the same width, so a counting number does not jiggle.
+  stat: { ...font('displayHeavy', 36, 1.2), fontVariant: ['tabular-nums' as const] },
+};

@@ -1,14 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
 import { HeaderAction, StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
+import { ActionBar, CenterHero, Hero, layout, Loading, Pill } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
 import { listNotes, type JournalNote } from '@/services/journalService';
 import { formatDayMonthYear } from '@/utils/date';
 
@@ -36,63 +34,45 @@ export default function JournalScreen() {
   const hasNotes = !!notes && notes.length > 0;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StackHeader
-        title="Jurnal"
-        right={<HeaderAction icon="add" label="Tambah catatan" onPress={newNote} />}
-      />
-      {notes === undefined ? null : (
+    <Screen>
+      <StackHeader title="Jurnal" right={<HeaderAction icon="add" label="Tambah catatan" onPress={newNote} />} />
+      {notes === undefined ? (
+        <Loading />
+      ) : (
         <>
-          <ScrollView contentContainerStyle={styles.content}>
-            <Icon name="lock" />
-            <Text style={Type.body}>Hanya tersimpan di ponselmu</Text>
-
+          <ScrollView contentContainerStyle={layout.content}>
             {hasNotes ? (
               <>
-                <Text accessibilityRole="header" style={Type.title}>
-                  {'Hal kecil,\nboleh diceritakan.'}
-                </Text>
+                <Hero title={'Hal kecil,\nboleh diceritakan.'} mascot="write" width={112} />
+                <Pill label="Hanya tersimpan di ponselmu" />
                 {notes.map((note) => (
                   <InfoCard
                     key={note.id}
-                    tone="blueSoft"
+                    tone="white"
                     title={note.title.trim() || 'Tanpa judul'}
                     body={`${formatDayMonthYear(new Date(note.createdAt))}\n${note.body.trim()}`}
                     bodyLines={3}
-                    onPress={() =>
-                      router.push({ pathname: '/jurnal/[id]', params: { id: String(note.id) } })
-                    }
+                    onPress={() => router.push({ pathname: '/jurnal/[id]', params: { id: String(note.id) } })}
                   />
                 ))}
               </>
             ) : (
               <>
-                <Mascot name="hug" width={140} />
-                <Text accessibilityRole="header" style={Type.title}>
-                  {'Halamanmu\nmasih terbuka.'}
-                </Text>
-                <Text style={Type.bodyLg}>
-                  Nggak harus panjang atau rapi. Mulai dari apa yang paling ingin kamu tulis.
-                </Text>
+                <CenterHero
+                  mascot="write"
+                  width={200}
+                  title={'Halamanmu\nmasih terbuka.'}
+                  body="Nggak harus panjang atau rapi. Mulai dari apa yang paling ingin kamu tulis."
+                />
+                <Pill label="Hanya tersimpan di ponselmu" />
               </>
             )}
           </ScrollView>
-          <View style={styles.actionBar}>
+          <ActionBar>
             <Button label="Tulis catatan" onPress={newNote} />
-          </View>
+          </ActionBar>
         </>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
-});

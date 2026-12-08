@@ -1,15 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/checkin/Chip';
 import { MoodScale } from '@/components/checkin/MoodScale';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
 import { StackHeader } from '@/components/ScreenHeader';
-import { MoodColors, Palette, Type } from '@/constants/theme';
+import { CenterHero, Hero, layout, Loading } from '@/components/ui/parts';
+import { Screen, skyForMood } from '@/components/ui/Screen';
+import { MoodColors } from '@/constants/theme';
 import { MOOD_DETAIL_HEADLINES } from '@/data/labels';
 import { mascotForMood } from '@/data/mascot';
 import { canEditEntry, getEntryById, type MoodEntry } from '@/services/moodService';
@@ -36,16 +36,18 @@ export default function CheckInDetailScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky={entry ? skyForMood(entry.mood) : 'quiet'}>
       <StackHeader title="Detail check-in" />
-      {entry === undefined ? null : entry === null ? (
-        <View style={styles.content}>
-          <Text style={Type.bodyLg}>Check-in ini tidak ditemukan. Mungkin sudah dihapus.</Text>
+      {entry === undefined ? (
+        <Loading />
+      ) : entry === null ? (
+        <View style={layout.content}>
+          <CenterHero mascot="confused" title="Nggak ketemu" body="Check-in ini tidak ditemukan. Mungkin sudah dihapus." />
         </View>
       ) : (
         <Detail entry={entry} />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -64,20 +66,17 @@ function Detail({ entry }: { entry: MoodEntry }) {
     .join('\n');
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.headline}>
-        <View style={styles.headlineText}>
-          <Text style={Type.body}>{formatDateId(date)}</Text>
-          <Text accessibilityRole="header" style={Type.title}>
-            {MOOD_DETAIL_HEADLINES[entry.mood]}
-          </Text>
-        </View>
-        <Mascot name={mascotForMood(entry.mood)} width={84} />
-      </View>
+    <ScrollView contentContainerStyle={layout.content}>
+      <Hero
+        overline={formatDateId(date)}
+        title={MOOD_DETAIL_HEADLINES[entry.mood]}
+        mascot={mascotForMood(entry.mood)}
+        width={116}
+      />
       <MoodScale value={entry.mood} highlight />
 
       {entry.emotions.length > 0 ? (
-        <View style={styles.chips}>
+        <View style={layout.chips}>
           {entry.emotions.map((emotion) => (
             <Chip key={emotion} label={emotion} selected />
           ))}
@@ -110,11 +109,3 @@ function Detail({ entry }: { entry: MoodEntry }) {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  headline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headlineText: { flex: 1, gap: 2 },
-});

@@ -6,8 +6,10 @@ import type { MoodValue } from './labels';
 export function mascotForMood(mood: number): MascotName {
   const value = Math.round(mood) as MoodValue;
   if (value <= 1) return 'sad';
-  if (value <= 3) return 'hug';
-  return 'shining';
+  if (value === 2) return 'company';
+  if (value === 3) return 'hug';
+  if (value === 4) return 'shining';
+  return 'cheer';
 }
 
 /** The mascot's face for the emotion chosen on the Coping tab. */
@@ -21,9 +23,10 @@ export function mascotForEmotion(emotion: string | null): MascotName {
     case 'Marah':
       return 'angry';
     case 'Lelah':
+      return 'sleep';
     case 'Kesepian':
-      return 'hug';
+      return 'company';
     default:
-      return 'shining';
+      return 'wave';
   }
 }

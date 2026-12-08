@@ -1,205 +1,157 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { HELP_BUTTON_SPACE } from '@/components/TabBar';
-import { ChartCard, LineChart, type ChartPoint } from '@/components/charts/LineChart';
-import { Chip } from '@/components/checkin/Chip';
+import { LineChart, type ChartPoint } from '@/components/charts/LineChart';
+import { MonthSky, WeekSky } from '@/components/charts/MoodSky';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
+import { MoodCloud } from '@/components/MoodCloud';
 import { TabHeader } from '@/components/ScreenHeader';
-import { MoodColors, moodColor, Palette, Type } from '@/constants/theme';
+import { SleepDuration } from '@/components/SleepDuration';
+import { useTabSpace } from '@/components/TabBar';
+import { Card } from '@/components/ui/Card';
+import { CenterHero, layout, Loading, Segmented } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Radius, Ramp, Type } from '@/constants/theme';
 import { useHistoryData } from '@/hooks/use-history-data';
-import { BACKFILL_DAYS, backfillDays, getLatestEntryForDay, type MoodEntry } from '@/services/moodService';
+import { useSleepNights } from '@/hooks/use-sleep';
+import { BACKFILL_DAYS, backfillDays, type MoodEntry } from '@/services/moodService';
+import type { Night } from '@/services/sleepInsight';
 import type { Assessment } from '@/services/who5Service';
 import {
+  addDays,
+  formatDayRange,
   formatMonthYear,
   formatRelativeDay,
   formatShortDate,
   formatTimeId,
-  formatWeekRange,
   localDay,
-  parseDay,
-  weekDays,
 } from '@/utils/date';
 import { entrySummary } from '@/utils/entry';
+import { formatAverage } from '@/utils/format';
 
 type Range = 'week' | 'month';
-
-const WEEKDAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const MOOD_GRID = [
-  { value: 5, label: '5' },
-  { value: 3, label: '3' },
-  { value: 1, label: '1' },
-];
-const WHO5_GRID = [{ value: 100 }, { value: 50 }, { value: 0 }];
-
-async function openCheckInOfDay(day: string) {
-  const entry = await getLatestEntryForDay(day);
-  if (entry) router.push({ pathname: '/checkin/[id]', params: { id: String(entry.id) } });
-}
 
 export default function RiwayatScreen() {
   const { loading, recent, averages, assessments } = useHistoryData();
   const [range, setRange] = useState<Range>('week');
+  const nights = useSleepNights();
+  const space = useTabSpace();
   const now = new Date();
 
   const isEmpty = !loading && recent.length === 0;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <TabHeader title="Riwayat" />
-      <ScrollView contentContainerStyle={styles.content}>
-        {isEmpty ? (
-          <EmptyState />
-        ) : (
-          <>
-            <Text style={Type.heading}>Perasaan punya ritmenya.</Text>
-            <View style={styles.chips}>
-              <Chip label="Mingguan" selected={range === 'week'} onPress={() => setRange('week')} />
-              <Chip label="Bulanan" selected={range === 'month'} onPress={() => setRange('month')} />
-            </View>
+    <Screen sky="morning" edges={['top']}>
+      <TabHeader
+        title="Ritmemu"
+        right={
+          loading || isEmpty ? null : (
+            <Segmented<Range>
+              value={range}
+              onChange={setRange}
+              options={[
+                { value: 'week', label: 'Minggu' },
+                { value: 'month', label: 'Bulan' },
+              ]}
+            />
+          )
+        }
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <ScrollView contentContainerStyle={[layout.content, { paddingBottom: space }]}>
+          {isEmpty ? <EmptyState /> : <MoodCard now={now} range={range} averages={averages} />}
 
-            {range === 'week' ? (
-              <WeekChart now={now} averages={averages} />
-            ) : (
-              <MonthChart now={now} averages={averages} />
-            )}
+          {nights.length > 0 ? <SleepTile now={now} nights={nights} /> : null}
 
-            {!loading ? <MissedDays now={now} averages={averages} /> : null}
+          {recent.length > 0 ? <Text style={layout.section}>Terakhir kamu ceritakan</Text> : null}
+          {recent.map((entry) => (
+            <RecentCard key={entry.id} entry={entry} />
+          ))}
 
-            {recent.length > 0 ? <Text style={Type.subheading}>Check-in terbaru</Text> : null}
-            {recent.map((entry) => (
-              <RecentCard key={entry.id} entry={entry} />
-            ))}
-          </>
-        )}
-
-        {!loading ? <Who5Section assessments={assessments} /> : null}
-      </ScrollView>
-    </SafeAreaView>
+          <Who5Section assessments={assessments} />
+        </ScrollView>
+      )}
+    </Screen>
   );
 }
 
 function EmptyState() {
   return (
     <>
-      <Mascot name="hug" width={150} />
-      <Text accessibilityRole="header" style={Type.title}>
-        {'Cerita pertamamu\nbelum dimulai.'}
-      </Text>
-      <Text style={Type.bodyLg}>
-        Setelah check-in, kamu bisa melihat perjalanan perasaanmu di sini.
-      </Text>
+      <CenterHero
+        mascot="look"
+        title={'Cerita pertamamu\nbelum dimulai.'}
+        body="Setelah check-in, perjalanan perasaanmu muncul di sini sebagai awan-awan kecil."
+      />
       <Button label="Check-in pertama" onPress={() => router.push('/checkin')} />
     </>
   );
 }
 
-function WeekChart({ now, averages }: { now: Date; averages: Record<string, number> }) {
-  const days = weekDays(now);
-  const points: ChartPoint[] = [];
-  days.forEach((date, index) => {
-    const day = localDay(date);
-    const value = averages[day];
-    if (value === undefined) return;
-    points.push({
-      key: day,
-      t: index / 6,
-      value,
-      color: moodColor(value).strong,
-      accessibilityLabel: `Lihat check-in ${formatShortDate(date)}`,
-      onPress: () => openCheckInOfDay(day),
-    });
-  });
+/** The week as a sky or the month as a calendar, with the average of what is shown. */
+function MoodCard({ now, range, averages }: { now: Date; range: Range; averages: Record<string, number> }) {
+  const fillable = new Set(backfillDays(now));
+  const from =
+    range === 'week' ? addDays(now, -6) : new Date(now.getFullYear(), now.getMonth(), 1);
+  const shown = Object.entries(averages).filter(([day]) => day >= localDay(from) && day <= localDay(now));
+  const average = shown.length ? shown.reduce((sum, [, value]) => sum + value, 0) / shown.length : null;
+  const missed = backfillDays(now).some((day) => day >= localDay(from) && averages[day] === undefined);
 
   return (
-    <>
-      <Text style={Type.bodyLgBold}>{formatWeekRange(days)}</Text>
-      <ChartCard title="Rata-rata mood harian">
-        <LineChart
-          height={144}
-          min={1}
-          max={5}
-          plotBottom={112}
-          grid={MOOD_GRID}
-          points={points}
-          xLabels={WEEKDAY_LABELS.map((text, index) => ({ t: index / 6, text }))}
-        />
-      </ChartCard>
-    </>
-  );
-}
-
-function MonthChart({ now, averages }: { now: Date; averages: Record<string, number> }) {
-  const dayCount = now.getDate();
-  const tOf = (dayOfMonth: number) => (dayCount > 1 ? (dayOfMonth - 1) / (dayCount - 1) : 0.5);
-
-  const points: ChartPoint[] = [];
-  for (let d = 1; d <= dayCount; d++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), d);
-    const day = localDay(date);
-    const value = averages[day];
-    if (value === undefined) continue;
-    points.push({
-      key: day,
-      t: tOf(d),
-      value,
-      color: moodColor(value).strong,
-      accessibilityLabel: `Lihat check-in ${formatShortDate(date)}`,
-      onPress: () => openCheckInOfDay(day),
-    });
-  }
-
-  const xLabels = [1, 8, 15, 22, 29]
-    .filter((d) => d <= dayCount)
-    .map((d) => ({
-      t: tOf(d),
-      text: formatShortDate(new Date(now.getFullYear(), now.getMonth(), d)),
-    }));
-
-  return (
-    <>
-      <Text style={Type.bodyLgBold}>{formatMonthYear(now)}</Text>
-      <ChartCard title="Rata-rata mood harian">
-        <LineChart
-          height={144}
-          min={1}
-          max={5}
-          plotBottom={112}
-          grid={MOOD_GRID}
-          points={points}
-          dotRadius={2.5}
-          hitSize={dayCount > 1 ? Math.min(48, 280 / (dayCount - 1)) : 48}
-          xLabels={xLabels}
-        />
-      </ChartCard>
-    </>
-  );
-}
-
-/** Recent days without a check-in, each one a shortcut to fill it in. */
-function MissedDays({ now, averages }: { now: Date; averages: Record<string, number> }) {
-  const missed = backfillDays(now).filter((day) => averages[day] === undefined);
-  if (missed.length === 0) return null;
-
-  return (
-    <>
-      <Text style={Type.subheading}>Ada yang terlewat?</Text>
-      <Text style={Type.body}>{`Kamu bisa mengisi sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}</Text>
-      <View style={styles.chips}>
-        {missed.map((day) => (
-          <Chip
-            key={day}
-            label={formatRelativeDay(parseDay(day), now)}
-            selected={false}
-            onPress={() => router.push({ pathname: '/checkin', params: { day } })}
-          />
-        ))}
+    <Card style={styles.sky}>
+      <View style={styles.skyHead}>
+        <Text style={Type.soft}>{range === 'week' ? formatDayRange(from, now) : formatMonthYear(now)}</Text>
+        {average !== null ? (
+          <Text style={styles.average}>
+            {formatAverage(average)}
+            <Text style={Type.soft}> rata-rata</Text>
+          </Text>
+        ) : null}
       </View>
-    </>
+      {range === 'week' ? (
+        <WeekSky now={now} averages={averages} fillable={fillable} />
+      ) : (
+        <MonthSky now={now} averages={averages} fillable={fillable} />
+      )}
+      {missed ? (
+        <Text style={[Type.soft, layout.centerText]}>
+          {`Awan bertanda + bisa kamu isi, sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Average of the nights of the last seven days, with one bar per night. */
+function SleepTile({ now, nights }: { now: Date; nights: Night[] }) {
+  const from = localDay(addDays(now, -6));
+  const week = nights.filter((night) => night.day >= from);
+  if (week.length === 0) return null;
+  const average = week.reduce((sum, night) => sum + night.minutes, 0) / week.length;
+  const longest = Math.max(...week.map((night) => night.minutes));
+
+  return (
+    <Card onPress={() => router.push('/wawasan')}>
+      <Text style={Type.subheading}>Tidur rata-rata</Text>
+      <View style={styles.sleepRow}>
+        <View>
+          <SleepDuration minutes={average} />
+          <Text style={Type.soft}>{`${week.length} malam terakhir`}</Text>
+        </View>
+        <View style={styles.bars}>
+          {week.map((night) => (
+            <View
+              key={night.day}
+              style={[styles.bar, { height: 12 + (44 * night.minutes) / longest }, night.minutes >= 420 && styles.barFull]}
+            />
+          ))}
+        </View>
+      </View>
+    </Card>
   );
 }
 
@@ -207,12 +159,12 @@ function RecentCard({ entry }: { entry: MoodEntry }) {
   const date = new Date(entry.createdAt);
   const open = () => router.push({ pathname: '/checkin/[id]', params: { id: String(entry.id) } });
 
-  // Tappable, so it is lifted; tinted with the colour of that check-in's mood.
   return (
     <InfoCard
-      fill={MoodColors[entry.mood].tint}
+      tone="white"
       title={`${formatRelativeDay(date)} · ${entry.enteredAt ? 'diisi belakangan' : formatTimeId(date)}`}
       body={entrySummary(entry)}
+      art={<MoodCloud mood={entry.mood} width={46} />}
       onPress={open}
     />
   );
@@ -253,26 +205,31 @@ function Who5Section({ assessments }: { assessments: Assessment[] }) {
   }));
 
   return (
-    <>
-      <Text style={Type.subheading}>Skor WHO-5</Text>
-      <ChartCard title={`${latest.score} / 100 · ${formatShortDate(new Date(latest.createdAt))}`}>
-        <LineChart
-          height={72}
-          min={0}
-          max={100}
-          plotBottom={52}
-          grid={WHO5_GRID}
-          points={points}
-          xLabels={xLabels}
-        />
-      </ChartCard>
-      <Button variant="outline" label="Lihat hasil WHO-5" onPress={() => router.push('/who5/hasil')} />
-    </>
+    <Card style={styles.who5}>
+      <View style={styles.who5Head}>
+        <Text style={Type.subheading}>Skor WHO-5</Text>
+        <Text style={Type.stat}>
+          {latest.score}
+          <Text style={Type.soft}>/100</Text>
+        </Text>
+      </View>
+      <LineChart height={80} min={0} max={100} plotBottom={64} grid={[]} points={points} xLabels={xLabels} />
+      <View style={styles.who5Action}>
+        <Button variant="outline" label="Lihat hasil WHO-5" onPress={() => router.push('/who5/hasil')} />
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sky: { padding: 12, gap: 10 },
+  skyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 6 },
+  average: { ...Type.stat, fontSize: 28, lineHeight: 34 },
+  sleepRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 56 },
+  bar: { width: 12, borderRadius: Radius.pill, backgroundColor: Ramp.primary[100] },
+  barFull: { backgroundColor: Ramp.primary[500] },
+  who5: { paddingHorizontal: 0, gap: 8 },
+  who5Head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18 },
+  who5Action: { paddingHorizontal: 16 },
 });

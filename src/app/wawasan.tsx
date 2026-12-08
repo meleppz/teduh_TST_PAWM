@@ -1,15 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ProgressRing } from '@/components/charts/ProgressRing';
-import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Radius, Tones, Type, type Tone } from '@/constants/theme';
+import { SleepCard } from '@/components/SleepCard';
+import { Card } from '@/components/ui/Card';
+import { Hero, layout, Loading } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type, type Tone } from '@/constants/theme';
 import { loadInsights, type InsightState } from '@/services/insightService';
 import { formatDayRange, parseDay } from '@/utils/date';
 
@@ -40,23 +41,16 @@ export default function InsightsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StackHeader
-        title="Wawasan"
-        right={
-          state?.status === 'ready' ? (
-            <View style={styles.headerIcon}>
-              <Icon name="magic-star" />
-            </View>
-          ) : undefined
-        }
-      />
-      {state === undefined ? null : state.status === 'locked' ? (
+    <Screen>
+      <StackHeader title="Wawasan" />
+      {state === undefined ? (
+        <Loading />
+      ) : state.status === 'locked' ? (
         <Locked count={state.count} needed={state.needed} />
       ) : (
         <Ready state={state} />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -64,20 +58,21 @@ function Locked({ count, needed }: { count: number; needed: number }) {
   const remaining = Math.max(0, needed - count);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Mascot name="confused" width={110} />
-      <Text accessibilityRole="header" style={Type.title}>
-        {'Pola kecil,\nmakin terlihat.'}
-      </Text>
-      <View style={styles.ringCard}>
-        <ProgressRing value={count} max={needed} accessibilityLabel={`${count} dari ${needed} check-in`} />
-        <Text style={[Type.subheading, styles.center]}>{`${count} / ${needed} check-in`}</Text>
-      </View>
-      <Text style={Type.heading}>{`Butuh ${remaining} check-in lagi`}</Text>
-      <Text style={Type.bodyLg}>
-        {`Setelah ${needed} check-in, Teduh bisa merangkum pola yang teramati dari catatanmu.`}
-      </Text>
+    <ScrollView contentContainerStyle={layout.content}>
+      <Hero title={'Pola kecil,\nmakin terlihat.'} mascot="look" width={120} />
+      <Card style={styles.ringCard}>
+        <ProgressRing value={count} max={needed} size={168} accessibilityLabel={`${count} dari ${needed} check-in`}>
+          <Text style={Type.stat}>{count}</Text>
+          <Text style={Type.soft}>{`dari ${needed}`}</Text>
+        </ProgressRing>
+        <Text style={[Type.heading, layout.centerText]}>{`Butuh ${remaining} check-in lagi`}</Text>
+        <Text style={[Type.body, layout.centerText]}>
+          {`Setelah ${needed} check-in, Teduh bisa merangkum pola yang teramati dari catatanmu.`}
+        </Text>
+      </Card>
       <Button label="Check-in hari ini" onPress={() => router.push('/checkin')} />
+      {/* Sleep is compared per day, so it does not have to wait for the 14 check-ins. */}
+      <SleepCard />
     </ScrollView>
   );
 }
@@ -86,16 +81,13 @@ function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> })
   const range = formatDayRange(parseDay(state.firstDay), parseDay(state.lastDay));
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.headline}>
-        <View style={styles.headlineText}>
-          <Text accessibilityRole="header" style={Type.title}>
-            Kenali ritmemu.
-          </Text>
-          <Text style={Type.body}>{`Dari ${state.count} check-in · ${range}`}</Text>
-        </View>
-        <Mascot name="shining" width={84} />
-      </View>
+    <ScrollView contentContainerStyle={layout.content}>
+      <Hero
+        title="Kenali ritmemu."
+        subtitle={`Dari ${state.count} check-in · ${range}`}
+        mascot="shining"
+        width={108}
+      />
 
       {state.cards.length === 0 ? (
         <InfoCard
@@ -108,35 +100,18 @@ function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> })
         ))
       )}
 
-      {/* Sleep and weather come from other groups' services, which are not linked yet. */}
-      <InfoCard
-        tone="white"
-        title="Tidur · Belum tertaut"
-        body="Data tidur belum terhubung. Belum ada pola yang bisa ditampilkan."
-      />
+      {/* Sleep comes from TidurKu. Weather has no source yet. */}
+      <SleepCard />
       <InfoCard
         tone="white"
         title="Cuaca · Belum tertaut"
         body="Data cuaca belum terhubung. Belum ada pola yang bisa ditampilkan."
       />
-      <Text style={Type.caption}>Ini pola yang teramati, bukan diagnosis.</Text>
+      <Text style={[Type.caption, layout.centerText]}>Ini pola yang teramati, bukan diagnosis.</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  ringCard: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.blue,
-  },
-  headline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headlineText: { flex: 1, gap: 2 },
-  center: { textAlign: 'center' },
-  headerIcon: { marginRight: 8 },
+  ringCard: { alignItems: 'center', gap: 10, padding: 22 },
 });

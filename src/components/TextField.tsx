@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { Palette, Radius, Ramp, Type } from '@/constants/theme';
+import { Palette, Radius, Surface, Type } from '@/constants/theme';
 
 type Props = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
   label: string;
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     // The width stays the same in every state, so focusing a field never moves its content.
     borderWidth: 2,
-    borderColor: Ramp.neutral[400],
+    borderColor: Surface.hairline,
     borderRadius: Radius.md,
     backgroundColor: Palette.surface,
   },

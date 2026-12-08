@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { Palette, Radius, Type } from '@/constants/theme';
+import { ConfirmScreen } from '@/components/ui/ConfirmScreen';
+import { layout } from '@/components/ui/parts';
+import { Type } from '@/constants/theme';
 import { deleteMoodEntry, getEntryById, type MoodEntry } from '@/services/moodService';
 import { formatDateId, formatTimeId } from '@/utils/date';
 
@@ -46,34 +46,12 @@ export default function DeleteCheckInScreen() {
       : `hari ini pukul ${formatTimeId(new Date(entry.createdAt))}`;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.card}>
-        <Icon name="trash" />
-        <Text accessibilityRole="header" style={Type.title}>
-          Hapus check-in ini?
-        </Text>
-        <Text style={Type.bodyLg}>
-          {`Catatan ${which} akan terhapus dari ponselmu. Kamu nggak bisa mengembalikannya.`}
-        </Text>
-        <Button label="Tetap simpan" onPress={() => router.back()} />
-        <Button variant="danger" label="Ya, hapus check-in" onPress={onDelete} disabled={deleting} />
-      </View>
-    </SafeAreaView>
+    <ConfirmScreen mascot="sad" title="Hapus check-in ini?">
+      <Text style={[Type.bodyLg, layout.centerText]}>
+        {`Catatan ${which} akan terhapus dari ponselmu. Kamu nggak bisa mengembalikannya.`}
+      </Text>
+      <Button label="Tetap simpan" onPress={() => router.back()} />
+      <Button variant="danger" label="Ya, hapus check-in" onPress={onDelete} disabled={deleting} />
+    </ConfirmScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: Palette.background,
-  },
-  card: {
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Palette.surface,
-  },
-});

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, Radius, Ramp } from '@/constants/theme';
 
 type Props = {
   value: number;
@@ -8,7 +8,7 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** Thin rounded progress bar (WHO-5 steps, WHO-5 score, waiting time). */
+/** Rounded progress bar (WHO-5 steps, WHO-5 score, waiting time). */
 export function ProgressBar({ value, max, accessibilityLabel }: Props) {
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   return (
@@ -25,10 +25,10 @@ export function ProgressBar({ value, max, accessibilityLabel }: Props) {
 const styles = StyleSheet.create({
   track: {
     alignSelf: 'stretch',
-    height: 8,
-    borderRadius: 8,
+    height: 10,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
-    backgroundColor: Palette.border,
+    backgroundColor: Ramp.primary[100],
   },
-  fill: { height: 8, borderRadius: 8, backgroundColor: Palette.primary },
+  fill: { height: 10, borderRadius: Radius.pill, backgroundColor: Palette.primary },
 });

@@ -1,17 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { MoodScale } from '@/components/checkin/MoodScale';
 import { BreathingRun } from '@/components/coping/BreathingRun';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
+import { MoodCloud } from '@/components/MoodCloud';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Radius, Tones, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, Hero, layout, Pill } from '@/components/ui/parts';
+import { Screen, skyForMood, type Sky } from '@/components/ui/Screen';
+import { Radius, Ramp, Tones, Type } from '@/constants/theme';
 import { findTechnique, type CopingTechnique } from '@/data/copingSeed';
 import { MOODS, type MoodValue } from '@/data/labels';
+import { mascotForMood } from '@/data/mascot';
 import { recordCopingSession } from '@/services/copingService';
 
 type Stage = 'before' | 'run' | 'paused' | 'after' | 'summary' | 'done';
@@ -71,21 +74,21 @@ export default function CopingSessionScreen() {
 
   if (!technique || technique.kind !== 'guided') {
     return (
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <Screen>
         <StackHeader title="Sesi" />
-        <View style={styles.content}>
-          <Text style={Type.bodyLg}>Latihan ini tidak ditemukan.</Text>
+        <View style={layout.content}>
+          <CenterHero mascot="confused" title="Nggak ketemu" body="Latihan ini tidak ditemukan." />
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
+  // The sky follows the session: calm while practising, then the mood it ended with.
+  const sky: Sky = stage === 'done' ? 'shine' : stage === 'summary' ? skyForMood(after) : 'calm';
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StackHeader
-        title="Sesi"
-        onBack={stage === 'done' ? toCoping : running ? cancel : undefined}
-      />
+    <Screen sky={sky}>
+      <StackHeader title="Sesi" onBack={stage === 'done' ? toCoping : running ? cancel : undefined} />
 
       {stage === 'before' ? (
         <MoodStep
@@ -98,7 +101,7 @@ export default function CopingSessionScreen() {
       ) : null}
 
       {running ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={layout.content}>
           {technique.breathing ? (
             <BreathingRun
               technique={{ ...technique, breathing: technique.breathing }}
@@ -126,26 +129,26 @@ export default function CopingSessionScreen() {
       ) : null}
 
       {stage === 'summary' && before !== null && after !== null ? (
-        <Summary
-          technique={technique}
-          before={before}
-          after={after}
-          onDone={() => setStage('done')}
-        />
+        <Summary technique={technique} before={before} after={after} onDone={() => setStage('done')} />
       ) : null}
 
       {stage === 'done' ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Mascot name="hug" width={150} pop />
-          <Text style={Type.display}>{'Satu jeda\nuntuk dirimu.'}</Text>
-          <Text style={Type.bodyLg}>
-            Sesi kamu sudah tersimpan. Kamu bisa kembali kapan pun butuh ruang bernapas.
-          </Text>
-          <Button label="Kembali ke Coping" onPress={toCoping} />
-          <Button variant="outline" label="Ke Beranda" onPress={() => router.replace('/')} />
-        </ScrollView>
+        <>
+          <ScrollView contentContainerStyle={[layout.content, styles.done]}>
+            <CenterHero
+              mascot="cheer"
+              width={220}
+              title={'Satu jeda\nuntuk dirimu.'}
+              body="Sesi kamu sudah tersimpan. Kamu bisa kembali kapan pun butuh ruang bernapas."
+            />
+          </ScrollView>
+          <ActionBar>
+            <Button label="Kembali ke Coping" onPress={toCoping} />
+            <Button variant="outline" label="Ke Beranda" onPress={() => router.replace('/')} />
+          </ActionBar>
+        </>
       ) : null}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -162,11 +165,15 @@ type MoodStepProps = {
 function MoodStep({ heading, value, onChange, actionLabel, onAction, busy }: MoodStepProps) {
   return (
     <>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={Type.title}>
-          {heading}
-        </Text>
-        <Text style={Type.bodyLg}>Gimana mood kamu sekarang?</Text>
+      <ScrollView contentContainerStyle={layout.content}>
+        {/* Haven answers the face you pick. */}
+        <Hero
+          title={heading}
+          subtitle="Gimana mood kamu sekarang?"
+          mascot={value === null ? 'breathe' : mascotForMood(value)}
+          width={116}
+          pop
+        />
         <MoodScale value={value} onChange={onChange} />
         <InfoCard
           tone="yellow"
@@ -174,9 +181,9 @@ function MoodStep({ heading, value, onChange, actionLabel, onAction, busy }: Moo
           body="Cukup perhatikan apa yang terasa. Semua jawaban boleh."
         />
       </ScrollView>
-      <View style={styles.actionBar}>
+      <ActionBar>
         <Button label={actionLabel} onPress={onAction} disabled={value === null || busy} />
-      </View>
+      </ActionBar>
     </>
   );
 }
@@ -203,23 +210,41 @@ function Summary({
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Mascot name={delta >= 0 ? 'shining' : 'hug'} width={120} pop />
-        <Text accessibilityRole="header" style={Type.display}>
-          {headline}
-        </Text>
-        <InfoCard
-          tone="yellowSoft"
-          title={`Dari ${before} menjadi ${after}`}
-          body={`Sebelum: ${moodLabel(before)} · Sesudah: ${moodLabel(after)}\nLatihan ${technique.name.toLowerCase()} · ${technique.minutes} menit`}
-        />
-        <Text style={Type.bodyLg}>{closing}</Text>
+      <ScrollView contentContainerStyle={layout.content}>
+        <CenterHero mascot={delta >= 0 ? 'shining' : 'hug'} width={160} title={headline} />
+        <Card style={styles.change}>
+          <View style={styles.changeRow}>
+            <Moment label="Sebelum" mood={before} />
+            <Text style={Type.stat}>→</Text>
+            <Moment label="Sesudah" mood={after} />
+          </View>
+          <Pill label={`Latihan ${technique.name.toLowerCase()} · ${technique.minutes} menit`} />
+        </Card>
+        <Text style={[Type.bodyLg, layout.centerText]}>{closing}</Text>
       </ScrollView>
-      <View style={styles.actionBar}>
+      <ActionBar>
         <Button label="Selesai" onPress={onDone} />
-      </View>
+      </ActionBar>
     </>
   );
+}
+
+/** One side of "before and after". */
+function Moment({ label, mood }: { label: string; mood: MoodValue }) {
+  return (
+    <View style={styles.moment} accessible accessibilityLabel={`${label}: ${moodLabel(mood)}, ${mood} dari 5`}>
+      <MoodCloud mood={mood} width={72} />
+      <Text style={Type.bodyBold}>{moodLabel(mood)}</Text>
+      <Text style={Type.soft}>{label}</Text>
+    </View>
+  );
+}
+
+/** A quiet word from Haven for where you are in the steps. */
+function cheerOn(index: number, total: number) {
+  if (index === 0) return 'Pelan-pelan aja. Aku temani.';
+  if (index >= total - 1) return 'Tinggal yang satu ini.';
+  return index % 2 ? 'Bagus. Ambil waktumu.' : 'Kamu sudah sejauh ini.';
 }
 
 /** Untimed, one-step-at-a-time version for techniques without a breathing guide. */
@@ -243,37 +268,29 @@ function StepsRun({
 
   return (
     <>
-      <Text style={Type.bodyBold}>{`${technique.name} · langkah ${index + 1} dari ${steps.length}`}</Text>
-      <Text accessibilityRole="header" style={Type.title}>
-        {step.title}
-      </Text>
-      <View style={styles.stepCard}>
-        <Text style={[Type.subheading, styles.stepText]}>{step.text}</Text>
+      <View style={styles.segments} accessible accessibilityLabel={`Langkah ${index + 1} dari ${steps.length}`}>
+        {steps.map((item, i) => (
+          <View key={item.title} style={[styles.segment, i <= index && styles.segmentOn]} />
+        ))}
       </View>
-      <Button
-        label={last ? 'Selesai latihan' : 'Lanjut'}
-        onPress={() => (last ? onFinish() : setIndex(index + 1))}
-      />
+      <Pill label={`${technique.name} · langkah ${index + 1} dari ${steps.length}`} />
+      <CenterHero mascot="company" width={150} title={step.title} body={cheerOn(index, steps.length)} react={index} />
+      <Card fill={Tones.yellowSoft} style={styles.stepCard}>
+        <Text style={[Type.subheading, layout.centerText]}>{step.text}</Text>
+      </Card>
+      <Button label={last ? 'Selesai latihan' : 'Lanjut'} onPress={() => (last ? onFinish() : setIndex(index + 1))} />
       <Button variant="outline" label="Batalkan sesi" onPress={onCancel} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
-  stepCard: {
-    alignSelf: 'stretch',
-    paddingHorizontal: 16,
-    paddingVertical: 32,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.yellowSoft,
-  },
-  stepText: { textAlign: 'center' },
+  done: { flexGrow: 1, justifyContent: 'center' },
+  change: { padding: 18, gap: 14 },
+  changeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  moment: { alignItems: 'center', gap: 4 },
+  segments: { flexDirection: 'row', gap: 6 },
+  segment: { flex: 1, height: 8, borderRadius: Radius.pill, backgroundColor: Ramp.primary[100] },
+  segmentOn: { backgroundColor: Ramp.primary[500] },
+  stepCard: { paddingVertical: 28 },
 });

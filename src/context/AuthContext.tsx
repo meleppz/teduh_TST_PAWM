@@ -15,6 +15,7 @@ import {
 import { claimGuestData, deleteOwnerDatabase, switchDatabaseOwner } from '@/services/db';
 import { cancelAllReminders, syncReminders } from '@/services/reminderService';
 import { requestSync, setSyncToken } from '@/services/syncService';
+import { forgetTidurkuToken } from '@/services/tidurkuService';
 
 /**
  * loading: reading the saved session.
@@ -187,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await finishSignOut();
     await cancelAllReminders();
     try {
+      await forgetTidurkuToken(userId);
       await deleteOwnerDatabase(userId);
     } catch (error) {
       console.warn('Data akun di ponsel belum bisa dihapus', error);

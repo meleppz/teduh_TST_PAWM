@@ -123,6 +123,9 @@ async function openNamed(name: string): Promise<SQLite.SQLiteDatabase> {
   return db;
 }
 
+/** The user id whose data is open now, or null for guest mode. */
+export const getDatabaseOwner = (): string | null => owner;
+
 /** Opens (once) and returns the database of whoever is using the app now. */
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   const name = databaseNameFor(owner);

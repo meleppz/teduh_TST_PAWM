@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Type } from '@/constants/theme';
+import { Tap } from '@/components/ui/Tap';
+import { Palette, Radius, Surface, Type } from '@/constants/theme';
 
-/** Large title used at the top of the four main tabs. */
-export function TabHeader({ title }: { title: string }) {
+/** Large title used at the top of the main tabs. */
+export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <View style={styles.tabHeader}>
       <Text accessibilityRole="header" style={Type.title}>
         {title}
       </Text>
+      {right}
     </View>
   );
 }
@@ -20,22 +22,23 @@ type StackHeaderProps = {
   title: string;
   /** Replaces the default "go back" behaviour (for example to cancel a session). */
   onBack?: () => void;
-  /** Something on the right, such as a "+" button or a decorative icon. */
+  /** Something on the right, such as a "+" button or a pill. */
   right?: ReactNode;
 };
 
-/** Back arrow + title used on pushed screens such as Check-in. */
+/** Round back button + title used on pushed screens such as Check-in. */
 export function StackHeader({ title, onBack, right }: StackHeaderProps) {
   return (
     <View style={styles.stackHeader}>
-      <Pressable
+      <Tap
         accessibilityRole="button"
         accessibilityLabel="Kembali"
         onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-        style={styles.back}>
+        depth={0.92}
+        style={styles.round}>
         <Icon name="arrow-left" />
-      </Pressable>
-      <Text accessibilityRole="header" style={[Type.subheading, styles.title]}>
+      </Tap>
+      <Text accessibilityRole="header" numberOfLines={1} style={[Type.subheading, styles.title]}>
         {title}
       </Text>
       {right}
@@ -43,7 +46,7 @@ export function StackHeader({ title, onBack, right }: StackHeaderProps) {
   );
 }
 
-/** 48 px tappable icon for the right side of a StackHeader. */
+/** Round icon button for the right side of a StackHeader. */
 export function HeaderAction({
   icon,
   label,
@@ -54,27 +57,41 @@ export function HeaderAction({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.action}>
+      depth={0.92}
+      style={styles.round}>
       <Icon name={icon} />
-    </Pressable>
+    </Tap>
   );
 }
 
 const styles = StyleSheet.create({
-  tabHeader: { height: 64, paddingHorizontal: 24, paddingTop: 8 },
-  stackHeader: {
-    height: 64,
+  tabHeader: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 16,
-    gap: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+  },
+  stackHeader: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 12,
   },
   title: { flex: 1 },
-  back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  action: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  round: {
+    width: 46,
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Surface.hairline,
+    backgroundColor: Palette.surface,
+  },
 });

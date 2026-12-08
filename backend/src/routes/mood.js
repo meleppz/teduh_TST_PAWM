@@ -10,9 +10,14 @@ export const CONTEXTS = ['Kuliah', 'Tugas', 'Keluarga', 'Teman', 'Tidur', 'Keseh
 
 /** How many days back a check-in may be filled in afterwards (the app uses the same number). */
 export const BACKFILL_DAYS = 7;
+/** How long an offline edit or delete may take to reach the server. */
+export const LATE_CHANGE_DAYS = 7;
 /** A phone's clock may run a little ahead of the server's. */
 const CLOCK_SKEW_MS = 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
+
+/** When an edit or delete was made on the phone, if that was before it could be sent. */
+const changedAt = z.iso.datetime({ offset: true }).optional();
 
 const score = z.number().int().min(1, 'Skor harus 1 sampai 5.').max(5, 'Skor harus 1 sampai 5.');
 
@@ -47,6 +52,8 @@ const updateSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Kirim minimal satu kolom untuk diubah.');
 
+const changeSchema = z.object({ changedAt });
+
 const listSchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -72,7 +79,6 @@ const toEntry = (row) => ({
 /** Mood check-ins (FR-08 to FR-12). */
 export function moodRoutes({ db, config }) {
   const router = Router();
-  const today = () => dayOf(new Date(), config.tzOffsetMinutes);
 
   function ownEntry(req) {
     const row = db
@@ -84,9 +90,14 @@ export function moodRoutes({ db, config }) {
 
   // FR-10: a check-in can only be changed or deleted on the day it was made. One filled in for an
   // earlier day counts as made on the day it was typed in, so a mistake can be fixed right away.
-  function requireEditable(row) {
+  // An app that was offline sends `changedAt`, so the rule applies to the moment of the change.
+  function requireEditable(row, changedAt) {
+    const at = changedAt ? new Date(changedAt) : new Date();
+    if (at.getTime() > Date.now() + CLOCK_SKEW_MS) throw badRequest('changedAt tidak boleh di masa depan.');
+    const day = dayOf(at, config.tzOffsetMinutes);
     const enteredDay = row.entered_at ? dayOf(new Date(row.entered_at), config.tzOffsetMinutes) : null;
-    if (row.day !== today() && enteredDay !== today()) {
+    const tooLate = Date.now() - at.getTime() > LATE_CHANGE_DAYS * DAY_MS;
+    if (tooLate || (row.day !== day && enteredDay !== day)) {
       throw conflict('ENTRY_LOCKED', 'Check-in hanya bisa diubah atau dihapus pada hari yang sama.');
     }
   }
@@ -180,8 +191,8 @@ export function moodRoutes({ db, config }) {
 
   router.patch('/mood-entries/:id', (req, res) => {
     const row = ownEntry(req);
-    requireEditable(row);
     const body = parse(updateSchema, req.body);
+    requireEditable(row, parse(changeSchema, req.body).changedAt);
 
     db.prepare(
       'UPDATE mood_entries SET mood = ?, energy = ?, emotions = ?, contexts = ?, updated_at = ? WHERE id = ?',
@@ -198,7 +209,7 @@ export function moodRoutes({ db, config }) {
 
   router.delete('/mood-entries/:id', (req, res) => {
     const row = ownEntry(req);
-    requireEditable(row);
+    requireEditable(row, parse(changeSchema, req.query).changedAt);
     db.prepare('DELETE FROM mood_entries WHERE id = ?').run(row.id);
     res.status(204).end();
   });

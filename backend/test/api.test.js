@@ -102,6 +102,27 @@ describe('mood check-ins', () => {
     assert.equal(patch.body.error.code, 'ENTRY_LOCKED');
   });
 
+  it('accepts a change made on the day of the check-in but sent later', async () => {
+    const fresh = await api.newUser();
+    const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const make = async (recordedAt) =>
+      (await api.call('POST', '/mood-entries', { token: fresh.token, body: { mood: 2, recordedAt } })).body.id;
+
+    const when = ago(2);
+    const id = await make(when);
+    const patch = await api.call('PATCH', `/mood-entries/${id}`, { token: fresh.token, body: { mood: 4, changedAt: when } });
+    assert.equal(patch.status, 200);
+    assert.equal(patch.body.mood, 4);
+    const remove = (entry, changedAt) =>
+      api.call('DELETE', `/mood-entries/${entry}?changedAt=${encodeURIComponent(changedAt)}`, { token: fresh.token });
+    assert.equal((await remove(id, when)).status, 204);
+
+    // Not for a change made on another day, and not for one that arrives after more than a week.
+    assert.equal((await remove(await make(ago(3)), ago(1))).status, 409);
+    const longAgo = ago(10);
+    assert.equal((await remove(await make(longAgo), longAgo)).status, 409);
+  });
+
   it('lets a check-in filled in for an earlier day be corrected on the day it was typed in', async () => {
     const fresh = await api.newUser();
     const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString();
@@ -375,8 +396,22 @@ describe('partner API, API keys and consent', () => {
     assert.equal(shown.body.available, true);
     assert.equal(shown.body.users, 5);
     assert.equal(shown.body.averageMood, 3.4);
-    assert.equal(shown.body.averageWho5, 100);
+    // Only one of the five took the WHO-5, so that average would be that person's own score.
+    assert.equal(shown.body.averageWho5, null);
     small.close();
+  });
+
+  it('refuses the token of a deleted account', async () => {
+    const gone = await api.newUser();
+    await api.call('DELETE', '/me', { token: gone.token });
+    assert.equal((await api.call('GET', '/me', { token: gone.token })).status, 401);
+    assert.equal((await api.call('POST', '/mood-entries', { token: gone.token, body: { mood: 3 } })).status, 401);
+  });
+
+  it('answers 409, not 500, when one email is registered twice at once', async () => {
+    const body = { email: 'kembar@teduh.test', password: 'Password123' };
+    const both = await Promise.all([1, 2].map(() => api.call('POST', '/auth/register', { body })));
+    assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
   });
 
   it('logs partner calls without any health data', async () => {

@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { StackHeader } from '@/components/ScreenHeader';
 import { Palette, Type } from '@/constants/theme';
-import { createNote, getNote, updateNote } from '@/services/journalService';
+import { createNote, deleteNote, getNote, updateNote } from '@/services/journalService';
 import { formatFullDate, formatTimeId } from '@/utils/date';
 
 const PLACEHOLDER = `${Palette.text}80`;
@@ -26,6 +26,8 @@ export default function JournalEditorScreen() {
   const [createdAt, setCreatedAt] = useState(() => new Date());
 
   const noteId = useRef<number | null>(isNew ? null : Number(id));
+  // Once deleted, the saving on exit must not bring the note back.
+  const deleted = useRef(false);
   // Always holds the latest text, so saving on exit never uses stale values.
   const latest = useRef({ title, body, dirty });
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function JournalEditorScreen() {
   /** Writes the current text. An empty new note is not stored. */
   const persist = useCallback(async () => {
     const { title: t, body: b, dirty: isDirty } = latest.current;
-    if (!isDirty) return;
+    if (!isDirty || deleted.current) return;
     if (noteId.current === null && !t.trim() && !b.trim()) {
       setDirty(false);
       return;
@@ -92,6 +94,27 @@ export default function JournalEditorScreen() {
     await persist();
     router.back();
   };
+
+  const remove = async () => {
+    deleted.current = true;
+    try {
+      if (noteId.current !== null) await deleteNote(noteId.current);
+      router.back();
+    } catch (error) {
+      deleted.current = false;
+      console.warn('Gagal menghapus catatan', error);
+      Alert.alert('Belum terhapus', 'Catatan belum bisa dihapus. Coba lagi.');
+    }
+  };
+
+  const confirmRemove = () =>
+    Alert.alert('Hapus catatan ini?', 'Catatan yang dihapus tidak bisa dikembalikan.', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus', style: 'destructive', onPress: () => void remove() },
+    ]);
+
+  // A new note can only be deleted once it has been stored.
+  const stored = !isNew || savedAt !== null;
 
   const status = dirty
     ? 'Menyimpan…'
@@ -141,6 +164,11 @@ export default function JournalEditorScreen() {
               textAlignVertical="top"
               style={[Type.bodyLg, styles.bodyInput]}
             />
+            {stored ? (
+              <Pressable accessibilityRole="button" onPress={confirmRemove} style={styles.delete}>
+                <Text style={[Type.bodyBold, styles.deleteLabel]}>Hapus catatan</Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
           <View style={styles.actionBar}>
             <Button label="Selesai" onPress={finish} />
@@ -158,6 +186,8 @@ const styles = StyleSheet.create({
   // Inputs have no box in the design: they read like plain text.
   titleInput: { padding: 0 },
   bodyInput: { padding: 0, minHeight: 240 },
+  delete: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  deleteLabel: { color: Palette.danger },
   actionBar: {
     paddingHorizontal: 24,
     paddingTop: 12,

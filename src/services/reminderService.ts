@@ -20,6 +20,9 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   who5Enabled: false,
 };
 
+/** Text of the daily notification; onboarding shows the same words as a preview. */
+export const DAILY_REMINDER_BODY = 'Gimana harimu? Yuk, ambil jeda sebentar.';
+
 const SETTINGS_KEY = 'reminders';
 const CHANNEL_ID = 'reminders';
 
@@ -106,7 +109,7 @@ export async function syncReminders(settings?: ReminderSettings): Promise<void> 
       await Notifications.scheduleNotificationAsync({
         content: {
           title: 'Teduh',
-          body: 'Ada ruang buat perasaanmu hari ini. Mau check-in sebentar?',
+          body: DAILY_REMINDER_BODY,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,

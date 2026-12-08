@@ -75,15 +75,36 @@ export function partnerRoutes({ db, config }) {
   });
 
   /**
-   * Anonymous well-being index over all users (FR-18). Hidden when fewer than
-   * `minAggregateGroup` users have data, so no individual can be recognised.
+   * Anonymous well-being index over all users (FR-18). Each average is hidden unless at least
+   * `minAggregateGroup` users contribute to that average, so no individual can be recognised.
    */
   router.get('/wellbeing-index', (req, res) => {
     const { days } = parse(periodSchema, req.query);
     const fromDay = daysAgo(new Date(), days - 1, config.tzOffsetMinutes);
-    const fromTime = `${fromDay}T00:00:00.000Z`;
+    // Midnight of that day in the app's time zone, written in UTC like the stored timestamps.
+    const fromTime = new Date(Date.parse(`${fromDay}T00:00:00.000Z`) - config.tzOffsetMinutes * 60_000).toISOString();
 
-    const users = db
+    // Each user counts once, so one very active user cannot dominate the numbers.
+    const mood = db
+      .prepare(
+        `SELECT AVG(per_user) AS average, COUNT(*) AS users FROM (
+           SELECT AVG(mood) AS per_user FROM mood_entries WHERE day >= ? GROUP BY user_id)`,
+      )
+      .get(fromDay);
+    const who5 = db
+      .prepare(
+        `SELECT AVG(score) AS average, COUNT(DISTINCT user_id) AS users FROM who5_assessments a
+          WHERE created_at >= ?
+            AND created_at = (SELECT MAX(created_at) FROM who5_assessments WHERE user_id = a.user_id)`,
+      )
+      .get(fromTime);
+
+    const enough = (metric) => metric.users >= config.minAggregateGroup;
+    if (!enough(mood) && !enough(who5)) {
+      return res.json({ periodDays: days, available: false, users: null, averageMood: null, averageWho5: null });
+    }
+
+    const { total } = db
       .prepare(
         `SELECT COUNT(*) AS total FROM (
            SELECT user_id FROM mood_entries WHERE day >= ?
@@ -91,33 +112,14 @@ export function partnerRoutes({ db, config }) {
            SELECT user_id FROM who5_assessments WHERE created_at >= ?
          )`,
       )
-      .get(fromDay, fromTime).total;
-
-    if (users < config.minAggregateGroup) {
-      return res.json({ periodDays: days, available: false, users: null, averageMood: null, averageWho5: null });
-    }
-
-    // Each user counts once, so one very active user cannot dominate the numbers.
-    const mood = db
-      .prepare(
-        `SELECT AVG(per_user) AS average FROM (
-           SELECT AVG(mood) AS per_user FROM mood_entries WHERE day >= ? GROUP BY user_id)`,
-      )
-      .get(fromDay);
-    const who5 = db
-      .prepare(
-        `SELECT AVG(score) AS average FROM who5_assessments a
-          WHERE created_at >= ?
-            AND created_at = (SELECT MAX(created_at) FROM who5_assessments WHERE user_id = a.user_id)`,
-      )
-      .get(fromTime);
+      .get(fromDay, fromTime);
 
     res.json({
       periodDays: days,
       available: true,
-      users,
-      averageMood: round(mood.average),
-      averageWho5: round(who5.average),
+      users: total,
+      averageMood: enough(mood) ? round(mood.average) : null,
+      averageWho5: enough(who5) ? round(who5.average) : null,
     });
   });
 

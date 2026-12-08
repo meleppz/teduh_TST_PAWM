@@ -64,3 +64,8 @@ export async function updateNote(
     id,
   );
 }
+
+export async function deleteNote(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM journal_notes WHERE id = ?', id);
+}

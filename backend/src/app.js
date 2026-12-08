@@ -65,7 +65,7 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
 
   // Everything below needs a logged-in user.
   const authed = Router();
-  authed.use(requireAuth(config));
+  authed.use(requireAuth(config, db));
   authed.use(meRoutes(ctx));
   authed.use(moodRoutes(ctx));
   authed.use(who5Routes(ctx));

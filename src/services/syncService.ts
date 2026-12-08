@@ -95,14 +95,33 @@ const markSent = (db: Db, kind: string, localId: number, serverId: number | null
     serverId,
   );
 
+/**
+ * Sends one edit or delete. False means it was refused and has to stay waiting: the phone's version
+ * is the right one, and a server that has not been updated yet may accept it later. A check-in that
+ * is already gone from the server needs nothing more.
+ */
+async function sendChange(call: () => Promise<unknown>): Promise<boolean> {
+  let gone = false;
+  const sent = await attempt(() =>
+    call().catch((error) => {
+      gone = error instanceof ApiError && error.status === 404;
+      throw error;
+    }),
+  );
+  return sent !== SKIP || gone;
+}
+
 async function pushMoodDeletes(db: Db, t: string): Promise<number> {
-  const rows = await db.getAllAsync<{ server_id: number }>("SELECT server_id FROM sync_deletes WHERE kind = 'mood'");
+  const rows = await db.getAllAsync<{ server_id: number; changed_at: string | null }>(
+    "SELECT server_id, changed_at FROM sync_deletes WHERE kind = 'mood'",
+  );
+  let pushed = 0;
   for (const row of rows) {
-    // A refusal (already gone, or no longer today) also ends the wait: there is nothing more to do.
-    await attempt(() => api.deleteMoodEntry(t, row.server_id));
+    if (!(await sendChange(() => api.deleteMoodEntry(t, row.server_id, row.changed_at ?? undefined)))) continue;
     await db.runAsync("DELETE FROM sync_deletes WHERE kind = 'mood' AND server_id = ?", row.server_id);
+    pushed += 1;
   }
-  return rows.length;
+  return pushed;
 }
 
 async function pushMoodCreates(db: Db, t: string): Promise<number> {
@@ -125,16 +144,24 @@ async function pushMoodCreates(db: Db, t: string): Promise<number> {
 }
 
 async function pushMoodEdits(db: Db, t: string): Promise<number> {
-  const rows = await db.getAllAsync<MoodRow & { server_id: number }>(
-    `SELECT m.*, s.server_id FROM mood_entries m
+  const rows = await db.getAllAsync<MoodRow & { server_id: number; changed_at: string | null }>(
+    `SELECT m.*, s.server_id, s.changed_at FROM mood_entries m
        JOIN sync_map s ON s.kind = 'mood' AND s.local_id = m.id
       WHERE s.dirty = 1 AND s.server_id IS NOT NULL`,
   );
+  let pushed = 0;
   for (const row of rows) {
-    await attempt(() => api.updateMoodEntry(t, row.server_id, moodBody(row)));
-    await db.runAsync("UPDATE sync_map SET dirty = 0 WHERE kind = 'mood' AND local_id = ?", row.id);
+    const body = { ...moodBody(row), ...(row.changed_at ? { changedAt: row.changed_at } : {}) };
+    if (!(await sendChange(() => api.updateMoodEntry(t, row.server_id, body)))) continue;
+    // An edit made while this one was on its way has a newer time and stays waiting.
+    await db.runAsync(
+      "UPDATE sync_map SET dirty = 0 WHERE kind = 'mood' AND local_id = ? AND changed_at IS ?",
+      row.id,
+      row.changed_at,
+    );
+    pushed += 1;
   }
-  return rows.length;
+  return pushed;
 }
 
 /**
@@ -218,6 +245,9 @@ async function restoreFromServer(db: Db, t: string): Promise<number> {
   const moods = await attempt(() => api.listMoodEntries(t));
   if (moods !== SKIP) {
     const have = await known('mood');
+    // Deleted here but not yet on the server: it must not come back.
+    const deleted = await db.getAllAsync<{ server_id: number }>("SELECT server_id FROM sync_deletes WHERE kind = 'mood'");
+    for (const row of deleted) have.add(row.server_id);
     const missing = moods.filter((entry) => !have.has(entry.id));
     await db.withTransactionAsync(async () => {
       for (const entry of missing) {
@@ -311,7 +341,8 @@ export function requestSync(delayMs = 1500): void {
 export async function markMoodEdited(localId: number): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    "UPDATE sync_map SET dirty = 1 WHERE kind = 'mood' AND local_id = ? AND server_id IS NOT NULL",
+    "UPDATE sync_map SET dirty = 1, changed_at = ? WHERE kind = 'mood' AND local_id = ? AND server_id IS NOT NULL",
+    new Date().toISOString(),
     localId,
   );
   requestSync();
@@ -325,7 +356,11 @@ export async function markMoodDeleted(localId: number): Promise<void> {
     localId,
   );
   if (row?.server_id != null) {
-    await db.runAsync("INSERT OR IGNORE INTO sync_deletes (kind, server_id) VALUES ('mood', ?)", row.server_id);
+    await db.runAsync(
+      "INSERT OR IGNORE INTO sync_deletes (kind, server_id, changed_at) VALUES ('mood', ?, ?)",
+      row.server_id,
+      new Date().toISOString(),
+    );
   }
   await db.runAsync("DELETE FROM sync_map WHERE kind = 'mood' AND local_id = ?", localId);
   requestSync();

@@ -80,7 +80,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET /consents`, `PUT/DELETE /consents/{group}` | JWT | Beri atau cabut izin kelompok membaca ringkasan |
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |
 | `GET /partner/users/{userId}/wellbeing-summary` | `X-API-Key` | Ringkasan wellbeing (hanya bila ada consent) |
-| `GET /partner/wellbeing-index?days=30` | `X-API-Key` | Indeks agregat anonim (disembunyikan bila < 5 pengguna) |
+| `GET /partner/wellbeing-index?days=30` | `X-API-Key` | Indeks agregat anonim (tiap rata-rata disembunyikan bila < 5 pengguna) |
 
 ### Kode status
 
@@ -143,7 +143,7 @@ npm install
 cp .env.example .env      # isi JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm run seed              # membuat admin dan akun uji dengan data uji
 npm run dev               # http://localhost:3000/api/docs
-npm test                  # 43 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
+npm test                  # 51 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
 npm run check:gemini      # uji API key Gemini dengan satu cerita rekaan
 ```
 
@@ -193,7 +193,7 @@ Isi tabel ini bersama kelompok yang memakai API Teduh, dan salin ke README merek
 ```text
 backend/
   src/                 kode: app.js, db.js, auth.js, routes/, utils/
-  test/                43 tes API (api.test.js, assist.test.js)
+  test/                51 tes API (api.test.js, assist.test.js, migration.test.js)
   openapi.yaml         kontrak API
   Dockerfile  docker-compose.yml  nginx/default.conf
   scripts/backup.sh    backup database

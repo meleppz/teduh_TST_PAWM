@@ -1,15 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/checkin/Chip';
 import { ChipGroup } from '@/components/checkin/ChipGroup';
+import { EnergyPicker } from '@/components/checkin/EnergyPicker';
 import { MoodScale } from '@/components/checkin/MoodScale';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
-import { CONTEXTS, EMOTIONS, ENERGY_LEVELS, type MoodValue } from '@/data/labels';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, Hero, layout, Loading } from '@/components/ui/parts';
+import { Screen, skyForMood } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
+import { CONTEXTS, EMOTIONS, type MoodValue } from '@/data/labels';
+import { mascotForMood } from '@/data/mascot';
 import { getEntryById, updateMoodEntry, type MoodEntry } from '@/services/moodService';
 import { formatDateId, formatTimeId } from '@/utils/date';
 
@@ -30,17 +33,19 @@ export default function EditCheckInScreen() {
     };
   }, [id]);
 
+  if (entry) return <EditForm entry={entry} />;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen>
       <StackHeader title="Edit check-in" />
-      {entry === undefined ? null : entry === null ? (
-        <View style={styles.content}>
-          <Text style={Type.bodyLg}>Check-in ini tidak ditemukan. Mungkin sudah dihapus.</Text>
-        </View>
+      {entry === undefined ? (
+        <Loading />
       ) : (
-        <EditForm entry={entry} />
+        <View style={layout.content}>
+          <CenterHero mascot="confused" title="Nggak ketemu" body="Check-in ini tidak ditemukan. Mungkin sudah dihapus." />
+        </View>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -67,51 +72,37 @@ function EditForm({ entry }: { entry: MoodEntry }) {
   };
 
   return (
-    <>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={Type.heading}>{entry.enteredAt ? 'Ubah cerita hari itu' : 'Ubah cerita hari ini'}</Text>
-        <Text style={Type.body}>
-          {`${formatDateId(date)} · ${entry.enteredAt ? 'diisi belakangan' : formatTimeId(date)}`}
-        </Text>
+    <Screen sky={skyForMood(mood)}>
+      <StackHeader title="Edit check-in" />
+      <ScrollView contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled">
+        <Hero
+          overline={`${formatDateId(date)} · ${entry.enteredAt ? 'diisi belakangan' : formatTimeId(date)}`}
+          title={entry.enteredAt ? 'Ubah cerita hari itu' : 'Ubah cerita hari ini'}
+          mascot={mascotForMood(mood)}
+          width={104}
+          pop
+        />
 
         <MoodScale value={mood} onChange={setMood} />
+        <EnergyPicker value={energy} onChange={setEnergy} />
 
-        <Text style={Type.bodyLgBold}>
-          {energy ? `Energi kamu · ${energy} dari 5` : 'Energi kamu'}
-        </Text>
-        <View style={styles.chips}>
-          {ENERGY_LEVELS.map((level) => (
-            <Chip
-              key={level}
-              label={String(level)}
-              selected={energy === level}
-              onPress={() => setEnergy(energy === level ? null : level)}
-            />
-          ))}
-        </View>
-
-        <Text style={Type.bodyLgBold}>Emosi</Text>
-        <ChipGroup options={EMOTIONS} selected={emotions} onChange={setEmotions} />
-
-        <Text style={Type.bodyLgBold}>Konteks</Text>
-        <ChipGroup options={CONTEXTS} selected={contexts} onChange={setContexts} />
+        <Card style={styles.group}>
+          <Text style={Type.subheading}>Emosi</Text>
+          <ChipGroup options={EMOTIONS} selected={emotions} onChange={setEmotions} />
+        </Card>
+        <Card style={styles.group}>
+          <Text style={Type.subheading}>Konteks</Text>
+          <ChipGroup options={CONTEXTS} selected={contexts} onChange={setContexts} />
+        </Card>
       </ScrollView>
 
-      <View style={styles.actionBar}>
+      <ActionBar>
         <Button label="Simpan perubahan" onPress={onSave} disabled={saving} />
-      </View>
-    </>
+      </ActionBar>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
+  group: { padding: 18, gap: 10 },
 });

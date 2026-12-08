@@ -1,13 +1,15 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView, Share, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { InfoCard } from '@/components/InfoCard';
 import { RowCard } from '@/components/RowCard';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Radius, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { Hero, layout } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Palette, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError, NetworkError } from '@/services/api';
 import { api } from '@/services/apiClient';
@@ -104,9 +106,14 @@ export default function ShareScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen>
       <StackHeader title="Bagikan ke aplikasi lain" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={layout.content}>
+        <Hero
+          title={'Kamu yang\nmenentukan.'}
+          mascot={state.status === 'loading' && signedIn ? 'wait' : 'lock'}
+          width={112}
+        />
         <Text style={Type.bodyLg}>
           Kamu bisa mengizinkan aplikasi lain membaca ringkasan kesejahteraanmu. Semua izin mati sampai kamu
           menyalakannya, dan bisa dicabut kapan saja.
@@ -123,14 +130,14 @@ export default function ShareScreen() {
           </>
         ) : (
           <>
-            <View style={styles.codeCard}>
+            <Card fill={Palette.surface} style={styles.codeCard}>
               <Text style={Type.bodyLgBold}>Kode Teduh kamu</Text>
               <Text selectable style={Type.body}>
                 {user?.id}
               </Text>
               <Text style={Type.caption}>Masukkan kode ini di aplikasi yang kamu izinkan.</Text>
               <Button variant="outline" label="Bagikan kode" onPress={shareCode} />
-            </View>
+            </Card>
 
             {state.status === 'loading' ? <Text style={Type.body}>Memuat…</Text> : null}
 
@@ -159,7 +166,6 @@ export default function ShareScreen() {
                       tone="blueSoft"
                       title={title(group.name)}
                       subtitle={group.allowed ? 'Boleh melihat ringkasanmu' : 'Tidak diizinkan'}
-                      trailing={group.allowed ? 'toggle-on' : 'toggle-off'}
                       role="switch"
                       checked={group.allowed}
                       onPress={() => toggle(group, state.backupOn)}
@@ -178,12 +184,10 @@ export default function ShareScreen() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  codeCard: { gap: 8, padding: 18, borderRadius: Radius.lg, backgroundColor: Palette.surface },
+  codeCard: { gap: 8, padding: 18 },
 });

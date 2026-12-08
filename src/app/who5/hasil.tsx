@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { ProgressBar } from '@/components/ProgressBar';
-import { Mascot } from '@/components/Mascot';
+import { ProgressRing } from '@/components/charts/ProgressRing';
 import { StackHeader } from '@/components/ScreenHeader';
-import { FontFamily, Palette, Radius, Tones, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { CenterHero, layout, Loading } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
 import {
   getAssessmentById,
   getLatestAssessment,
@@ -36,17 +37,19 @@ export default function Who5ResultScreen() {
   }, [id]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky={assessment ? (isLowScore(assessment.score) ? 'rain' : 'shine') : 'quiet'}>
       <StackHeader title="WHO-5" />
-      {assessment === undefined ? null : assessment === null ? (
-        <View style={styles.content}>
-          <Text style={Type.bodyLg}>Belum ada hasil WHO-5.</Text>
+      {assessment === undefined ? (
+        <Loading />
+      ) : assessment === null ? (
+        <View style={layout.content}>
+          <CenterHero mascot="look" title="Belum ada hasil WHO-5." body="Lima pertanyaan, sekitar 2 menit." />
           <Button label="Mulai WHO-5" onPress={() => router.replace('/who5')} />
         </View>
       ) : (
         <Result assessment={assessment} />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -54,33 +57,29 @@ function Result({ assessment }: { assessment: Assessment }) {
   const low = isLowScore(assessment.score);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={Type.body}>{`Hasil WHO-5 · ${formatDayMonth(new Date(assessment.createdAt))}`}</Text>
-
-      <View style={styles.scoreCard}>
-        <Text style={styles.score}>{assessment.score}</Text>
-        <Text style={[Type.bodyLg, styles.center]}>dari 100</Text>
-        <ProgressBar value={assessment.score} max={100} accessibilityLabel={`${assessment.score} dari 100`} />
-      </View>
-
-      <View style={styles.headline}>
-        <Text accessibilityRole="header" style={[Type.title, styles.headlineText]}>
-          {low ? 'Kamu layak dapat dukungan.' : 'Ada ruang untuk hal baik.'}
-        </Text>
-        <Mascot name={low ? 'hug' : 'shining'} width={84} />
-      </View>
-      <Text style={Type.bodyLg}>
+    <ScrollView contentContainerStyle={layout.content}>
+      <CenterHero
+        mascot={low ? 'company' : 'cheer'}
+        width={160}
+        title={low ? 'Kamu layak dapat dukungan.' : 'Ada ruang untuk hal baik.'}
+      />
+      <Card style={styles.scoreCard}>
+        <Text style={Type.soft}>{`Hasil WHO-5 · ${formatDayMonth(new Date(assessment.createdAt))}`}</Text>
+        <ProgressRing value={assessment.score} max={100} accessibilityLabel={`${assessment.score} dari 100`}>
+          <Text style={styles.score}>{assessment.score}</Text>
+          <Text style={Type.soft}>dari 100</Text>
+        </ProgressRing>
+      </Card>
+      <Text style={[Type.bodyLg, layout.centerText]}>
         {low
           ? 'Belakangan mungkin terasa menguras energi. Ngobrol dengan profesional bisa jadi langkah kecil yang membantu.'
           : 'Belakangan kamu cukup sering merasa nyaman dalam keseharianmu. Tetap beri ruang untuk istirahat dan hal yang kamu suka.'}
       </Text>
-      <Text style={Type.body}>
+      <Text style={[Type.soft, layout.centerText]}>
         Skor lebih tinggi menunjukkan kesejahteraan yang kamu rasakan lebih baik. Ini bukan diagnosis.
       </Text>
 
-      {low ? (
-        <Button label="Hubungi Healing119.id" onPress={openHealing} />
-      ) : null}
+      {low ? <Button label="Hubungi Healing119.id" onPress={openHealing} /> : null}
       <Button variant="outline" label="Kembali ke Beranda" onPress={() => router.replace('/')} />
       <Button variant="outline" label="Kapan bisa isi lagi?" onPress={() => router.push('/who5')} />
     </ScrollView>
@@ -88,25 +87,6 @@ function Result({ assessment }: { assessment: Assessment }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  scoreCard: {
-    alignSelf: 'stretch',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.blueSoft,
-  },
-  headline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headlineText: { flex: 1 },
-  // The 48 px score from the design.
-  score: {
-    fontSize: 48,
-    lineHeight: 60,
-    fontFamily: FontFamily.displayHeavy,
-    color: Palette.text,
-    textAlign: 'center',
-  },
-  center: { textAlign: 'center' },
+  scoreCard: { padding: 20, gap: 12, alignItems: 'center' },
+  score: { ...Type.stat, fontSize: 48, lineHeight: 56 },
 });

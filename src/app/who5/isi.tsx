@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { Mascot } from '@/components/Mascot';
 import { ProgressBar } from '@/components/ProgressBar';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { layout, Pill } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
 import { WHO5_OPTIONS, WHO5_QUESTIONS } from '@/data/who5Items';
 import { syncReminders } from '@/services/reminderService';
 import { saveAssessment } from '@/services/who5Service';
@@ -52,37 +55,39 @@ export default function Who5QuestionsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StackHeader title="WHO-5" onBack={goBack} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={Type.bodyBold}>{`Pertanyaan ${index + 1} dari ${total}`}</Text>
-        <ProgressBar
-          value={index + 1}
-          max={total}
-          accessibilityLabel={`Pertanyaan ${index + 1} dari ${total}`}
-        />
-        <Text style={Type.body}>Dalam 2 minggu terakhir…</Text>
-        <Text accessibilityRole="header" style={Type.heading}>
-          {WHO5_QUESTIONS[index]}
-        </Text>
-        <Text style={Type.body}>Pilih jawaban yang paling sesuai.</Text>
-        {WHO5_OPTIONS.map((option) => (
-          <Button
-            key={option.value}
-            variant="outline"
-            label={`${option.value} · ${option.label}`}
-            selected={answers[index] === option.value}
-            disabled={saving}
-            onPress={() => choose(option.value)}
-          />
-        ))}
-        <Text style={Type.caption}>Jawabanmu bersifat pribadi.</Text>
+    <Screen sky="calm">
+      <StackHeader title="WHO-5" onBack={goBack} right={<Pill label={`${index + 1} / ${total}`} />} />
+      <ScrollView contentContainerStyle={layout.content}>
+        <ProgressBar value={index + 1} max={total} accessibilityLabel={`Pertanyaan ${index + 1} dari ${total}`} />
+        <Card style={styles.question}>
+          <View style={layout.row}>
+            <Text style={[Type.soft, layout.flex]}>Dalam 2 minggu terakhir…</Text>
+            <Mascot name="company" width={64} />
+          </View>
+          <Text accessibilityRole="header" style={Type.heading}>
+            {WHO5_QUESTIONS[index]}
+          </Text>
+          <Text style={Type.soft}>Pilih jawaban yang paling sesuai.</Text>
+        </Card>
+        <View style={styles.options}>
+          {WHO5_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              variant="outline"
+              label={`${option.value} · ${option.label}`}
+              selected={answers[index] === option.value}
+              disabled={saving}
+              onPress={() => choose(option.value)}
+            />
+          ))}
+        </View>
+        <Text style={[Type.caption, layout.centerText]}>Jawabanmu bersifat pribadi.</Text>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 12 },
+  question: { padding: 20, gap: 10 },
+  options: { gap: 8 },
 });

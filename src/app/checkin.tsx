@@ -1,25 +1,36 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/checkin/Chip';
+import { ChipGroup } from '@/components/checkin/ChipGroup';
+import { EnergyPicker } from '@/components/checkin/EnergyPicker';
 import { MoodScale } from '@/components/checkin/MoodScale';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
+import { MoodCloud } from '@/components/MoodCloud';
 import { StackHeader } from '@/components/ScreenHeader';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, layout } from '@/components/ui/parts';
+import { Screen, skyForMood } from '@/components/ui/Screen';
 import { Palette, Type } from '@/constants/theme';
-import { CONTEXTS, EMOTIONS, ENERGY_LEVELS, type MoodValue } from '@/data/labels';
+import { CONTEXTS, EMOTIONS, MOOD_HEADLINES, type MoodValue } from '@/data/labels';
 import { mascotForMood } from '@/data/mascot';
 import { addMoodEntry } from '@/services/moodService';
 import { formatDateId, localDay, parseDay } from '@/utils/date';
 
-const toggle = (list: string[], item: string) =>
-  list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+/** What Haven says back to the chosen mood. */
+const REPLIES: Record<MoodValue, { title: string; body: string }> = {
+  1: { title: 'Lagi berat banget, ya.', body: 'Pelan-pelan aja. Aku di sini.' },
+  2: { title: 'Lagi agak mendung, ya.', body: 'Nggak apa-apa. Aku temani.' },
+  3: { title: 'Hari yang biasa juga boleh.', body: 'Nggak semua hari harus istimewa.' },
+  4: { title: 'Senang dengarnya.', body: 'Ada hal baik yang lagi terasa.' },
+  5: { title: 'Cerah banget hari ini!', body: 'Nikmati, kamu layak merasakannya.' },
+};
+
+type Saved = { mood: MoodValue; emotions: string[]; contexts: string[] };
 
 export default function CheckInScreen() {
-  // `day` is set when filling in a missed day from Riwayat; without it the check-in is for today.
+  // `day` is set when filling in a missed day; without it the check-in is for today.
   const { day } = useLocalSearchParams<{ day?: string }>();
   const pastDay = day && day !== localDay() ? formatDateId(parseDay(day)) : null;
 
@@ -29,7 +40,7 @@ export default function CheckInScreen() {
   const [contexts, setContexts] = useState<string[]>([]);
   const [showError, setShowError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedMood, setSavedMood] = useState<MoodValue | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
 
   const onSave = async () => {
     if (mood === null) {
@@ -40,7 +51,7 @@ export default function CheckInScreen() {
     setSaving(true);
     try {
       await addMoodEntry({ mood, energy, emotions, contexts }, new Date(), day);
-      setSavedMood(mood);
+      setSaved({ mood, emotions, contexts });
     } catch (error) {
       console.warn('Gagal menyimpan check-in', error);
       Alert.alert('Belum tersimpan', 'Check-in kamu belum bisa disimpan. Coba lagi sebentar lagi.');
@@ -49,26 +60,24 @@ export default function CheckInScreen() {
     }
   };
 
-  if (savedMood !== null) {
-    return <SavedView mood={savedMood} pastDay={pastDay} />;
+  if (saved) {
+    return <SavedView saved={saved} pastDay={pastDay} />;
   }
 
+  const reply = mood ? REPLIES[mood] : null;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky={skyForMood(mood)}>
       <StackHeader title="Check-in" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.headingRow}>
-          <View style={styles.headingText}>
-            <Text accessibilityRole="header" style={Type.heading}>
-              {pastDay ? 'Gimana perasaanmu waktu itu?' : 'Gimana perasaanmu?'}
-            </Text>
-            <Text style={pastDay ? Type.bodyBold : Type.body}>
-              {pastDay ? `Mengisi untuk ${pastDay}` : 'Nggak ada jawaban yang salah.'}
-            </Text>
-          </View>
-          {/* The mascot answers your choice, one small moment of life on this screen. */}
-          <Mascot name={mood === null ? 'shining' : mascotForMood(mood)} width={84} pop />
-        </View>
+      <ScrollView contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled">
+        {pastDay ? <Text style={[Type.bodyBold, layout.centerText]}>{`Mengisi untuk ${pastDay}`}</Text> : null}
+        {/* The mascot and the sky answer your choice. */}
+        <CenterHero
+          mascot={mood ? mascotForMood(mood) : 'wave'}
+          width={170}
+          title={reply?.title ?? (pastDay ? 'Gimana perasaanmu waktu itu?' : 'Gimana perasaanmu?')}
+          body={reply?.body ?? 'Nggak ada jawaban yang salah.'}
+        />
 
         <MoodScale
           value={mood}
@@ -83,72 +92,52 @@ export default function CheckInScreen() {
           </Text>
         ) : null}
 
-        <Text style={Type.bodyLgBold}>Energi kamu</Text>
-        <View style={styles.energyRow}>
-          {ENERGY_LEVELS.map((level) => (
-            <Chip
-              key={level}
-              flex
-              label={String(level)}
-              selected={energy === level}
-              onPress={() => setEnergy(energy === level ? null : level)}
-            />
-          ))}
-        </View>
-        <View style={styles.energyHint}>
-          <Text style={Type.caption}>1 · Habis tenaga</Text>
-          <Text style={Type.caption}>5 · Penuh energi</Text>
-        </View>
+        <EnergyPicker value={energy} onChange={setEnergy} />
 
-        <Text style={Type.bodyBold}>Emosi yang terasa · boleh lebih dari satu</Text>
-        <View style={styles.chips}>
-          {EMOTIONS.map((emotion) => (
-            <Chip
-              key={emotion}
-              label={emotion}
-              selected={emotions.includes(emotion)}
-              onPress={() => setEmotions(toggle(emotions, emotion))}
-            />
-          ))}
-        </View>
+        <Card style={styles.group}>
+          <Text style={Type.subheading}>Yang terasa</Text>
+          <Text style={Type.soft}>Boleh lebih dari satu.</Text>
+          <ChipGroup options={EMOTIONS} selected={emotions} onChange={setEmotions} />
+        </Card>
 
-        <Text style={Type.bodyBold}>Lagi tentang apa? · Opsional</Text>
-        <View style={styles.chips}>
-          {CONTEXTS.map((context) => (
-            <Chip
-              key={context}
-              label={context}
-              selected={contexts.includes(context)}
-              onPress={() => setContexts(toggle(contexts, context))}
-            />
-          ))}
-        </View>
+        <Card style={styles.group}>
+          <Text style={Type.subheading}>Lagi tentang apa?</Text>
+          <Text style={Type.soft}>Opsional.</Text>
+          <ChipGroup options={CONTEXTS} selected={contexts} onChange={setContexts} />
+        </Card>
       </ScrollView>
 
-      <View style={styles.actionBar}>
+      <ActionBar>
         <Button label="Simpan" onPress={onSave} />
-      </View>
-    </SafeAreaView>
+      </ActionBar>
+    </Screen>
   );
 }
 
-function SavedView({ mood, pastDay }: { mood: MoodValue; pastDay: string | null }) {
+function SavedView({ saved, pastDay }: { saved: Saved; pastDay: string | null }) {
+  const { mood, emotions, contexts } = saved;
   const low = mood <= 2;
+  const detail = [...emotions, ...contexts].join(', ');
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <StackHeader title="Check-in" />
-      <ScrollView contentContainerStyle={[styles.content, styles.savedContent]}>
-        <Mascot name={mood >= 4 ? 'shining' : 'hug'} width={140} pop />
-        <Text accessibilityRole="header" style={Type.display}>
-          {pastDay ? 'Makasih sudah\nmelengkapinya.' : 'Makasih sudah\ncerita hari ini.'}
-        </Text>
-        <Text style={Type.bodyLg}>
-          {pastDay
-            ? `Check-in untuk ${pastDay} tersimpan. Hari ini kamu masih bisa mengubahnya.`
-            : 'Check-in kamu tersimpan di ponselmu. Apa pun yang kamu rasakan, itu boleh.'}
-        </Text>
-        <MoodScale value={mood} />
+    <Screen sky={low ? 'rain' : 'shine'}>
+      <ScrollView contentContainerStyle={[layout.content, styles.saved]}>
+        <CenterHero
+          mascot={mood >= 4 ? 'cheer' : 'company'}
+          width={230}
+          title={pastDay ? 'Makasih sudah\nmelengkapinya.' : 'Makasih sudah\ncerita hari ini.'}
+          body={
+            pastDay
+              ? `Check-in untuk ${pastDay} tersimpan. Hari ini kamu masih bisa mengubahnya.`
+              : 'Tersimpan di ponselmu. Apa pun yang kamu rasakan, itu boleh.'
+          }
+        />
+        <InfoCard
+          tone="white"
+          title={MOOD_HEADLINES[mood]}
+          body={detail || 'Tercatat tanpa keterangan tambahan.'}
+          art={<MoodCloud mood={mood} width={56} />}
+        />
         {low ? (
           <InfoCard
             tone="yellow"
@@ -157,31 +146,28 @@ function SavedView({ mood, pastDay }: { mood: MoodValue; pastDay: string | null 
             actionLabel="Lihat teknik coping"
             onAction={() => router.replace('/coping')}
           />
-        ) : null}
+        ) : (
+          <InfoCard
+            tone="white"
+            title="Simpan momennya"
+            body="Apa yang kamu ingat dari hari ini?"
+            actionLabel="Tulis satu kalimat"
+            onAction={() => router.replace({ pathname: '/jurnal/[id]', params: { id: 'baru' } })}
+          />
+        )}
+      </ScrollView>
+      <ActionBar>
         <Button
-          variant="outline"
-          label={pastDay ? 'Kembali ke Riwayat' : 'Kembali ke Beranda'}
+          label={pastDay ? 'Kembali' : 'Kembali ke Beranda'}
           onPress={() => (pastDay ? router.back() : router.replace('/'))}
         />
-      </ScrollView>
-    </SafeAreaView>
+      </ActionBar>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 12 },
-  savedContent: { gap: 20 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headingText: { flex: 1, gap: 2 },
-  error: { ...Type.bodyBold, color: Palette.error },
-  energyRow: { flexDirection: 'row', gap: 8 },
-  energyHint: { flexDirection: 'row', justifyContent: 'space-between' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
+  group: { padding: 18, gap: 10 },
+  error: { ...Type.bodyBold, color: Palette.error, textAlign: 'center' },
+  saved: { paddingTop: 24 },
 });

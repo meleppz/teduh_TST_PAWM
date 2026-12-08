@@ -1,14 +1,14 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
 import { RowCard } from '@/components/RowCard';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
+import { Hero, layout } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 
 export default function PrivacyScreen() {
@@ -16,17 +16,14 @@ export default function PrivacyScreen() {
   const { replayOnboarding } = useAuth();
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen>
       <StackHeader title="Privasi & Tentang" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={Type.title}>
-          {'Ceritamu tetap\npunya kamu.'}
-        </Text>
-        <Icon name="lock" />
+      <ScrollView contentContainerStyle={layout.content}>
+        <Hero title={'Ceritamu tetap\npunya kamu.'} mascot="lock" width={116} />
         <InfoCard
           tone="blue"
           title="Tersimpan di ponselmu"
-          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Tidak ada yang dikirim ke server Teduh kecuali kamu menyalakan “Cadangkan ke server” di Profil. Jurnal tidak pernah dikirim."
+          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Tidak ada yang dikirim ke server Teduh kecuali kamu menyalakan “Cadangkan ke server” di Profil. Jurnal tidak pernah dikirim. Kalau kamu menautkan TidurKu, ponsel ini mengambil data tidurmu langsung dari layanan mereka."
         />
         <InfoCard
           tone="yellow"
@@ -46,7 +43,7 @@ export default function PrivacyScreen() {
           trailing="arrow-right"
           onPress={() => router.push('/privasi/bagikan')}
         />
-        <Text style={Type.subheading}>Tentang Teduh</Text>
+        <Text style={layout.section}>Tentang Teduh</Text>
         <Text style={Type.bodyLg}>
           Teman refleksi untuk keseharian mahasiswa. Teduh bukan pengganti bantuan profesional.
         </Text>
@@ -57,11 +54,6 @@ export default function PrivacyScreen() {
           <Button variant="outline" label="Lihat onboarding (mode dev)" onPress={replayOnboarding} />
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-});

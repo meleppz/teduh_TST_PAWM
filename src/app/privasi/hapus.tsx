@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
-import { Palette, Radius, Type } from '@/constants/theme';
+import { ConfirmScreen } from '@/components/ui/ConfirmScreen';
+import { layout } from '@/components/ui/parts';
+import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError, NetworkError } from '@/services/api';
 import { clearAllData } from '@/services/privacyService';
@@ -58,55 +58,33 @@ export default function DeleteAllDataScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <View style={styles.card}>
-        <Icon name="lock" />
-        <Text accessibilityRole="header" style={Type.title}>
-          Hapus semua data?
+    <ConfirmScreen mascot="lock" title="Hapus semua data?">
+      <Text style={[Type.bodyLg, layout.centerText]}>
+        Semua check-in, jurnal, hasil WHO-5, dan riwayat coping di ponsel ini akan terhapus
+        permanen. Langkah ini nggak bisa dibatalkan.
+      </Text>
+      {signedIn ? (
+        <Text style={[Type.body, layout.centerText]}>
+          Akun Teduh-mu (email dan kata sandi) tersimpan di server dan nggak ikut terhapus, kecuali
+          kamu memilih menghapusnya juga. Kalau kamu pernah menyalakan cadangan, salinannya di
+          server juga baru terhapus bersama akunmu.
         </Text>
-        <Text style={Type.bodyLg}>
-          Semua check-in, jurnal, hasil WHO-5, dan riwayat coping di ponsel ini akan terhapus
-          permanen. Langkah ini nggak bisa dibatalkan.
-        </Text>
-        {signedIn ? (
-          <Text style={Type.body}>
-            Akun Teduh-mu (email dan kata sandi) tersimpan di server dan nggak ikut terhapus, kecuali
-            kamu memilih menghapusnya juga. Kalau kamu pernah menyalakan cadangan, salinannya di
-            server juga baru terhapus bersama akunmu.
-          </Text>
-        ) : null}
-        <Button label="Batal, tetap simpan" onPress={() => router.back()} />
+      ) : null}
+      <Button label="Batal, tetap simpan" onPress={() => router.back()} />
+      <Button
+        variant="danger"
+        label={signedIn ? 'Hapus data di ponsel saja' : 'Ya, hapus semuanya'}
+        onPress={deleteOnPhone}
+        disabled={deleting}
+      />
+      {signedIn ? (
         <Button
           variant="danger"
-          label={signedIn ? 'Hapus data di ponsel saja' : 'Ya, hapus semuanya'}
-          onPress={deleteOnPhone}
+          label="Hapus data dan akunku"
+          onPress={deleteWithAccount}
           disabled={deleting}
         />
-        {signedIn ? (
-          <Button
-            variant="danger"
-            label="Hapus data dan akunku"
-            onPress={deleteWithAccount}
-            disabled={deleting}
-          />
-        ) : null}
-      </View>
-    </SafeAreaView>
+      ) : null}
+    </ConfirmScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: Palette.background,
-  },
-  card: {
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Palette.surface,
-  },
-});

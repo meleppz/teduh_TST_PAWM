@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Palette, Radius, Raised, Type } from '@/constants/theme';
+import { Tap } from '@/components/ui/Tap';
+import { Palette, Radius, Raised, Surface, Type } from '@/constants/theme';
 
 type Variant = 'primary' | 'outline' | 'secondary' | 'danger';
 
@@ -8,9 +9,9 @@ type Props = {
   label: string;
   onPress?: () => void;
   /**
-   * primary: full-width yellow call to action.
-   * outline: full-width outlined button.
-   * secondary: compact filled blue button (used inside cards).
+   * primary: full-width blue call to action.
+   * outline: full-width quiet button.
+   * secondary: compact blue button (used inside cards).
    * danger: full-width red button for destructive confirmations.
    */
   variant?: Variant;
@@ -20,76 +21,51 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Every button is lifted: it is something you press. */
+/** Every button is a pill. */
 export function Button({ label, onPress, variant = 'primary', selected, disabled, style }: Props) {
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        selected && styles.selected,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-        style,
-      ]}>
+      style={[styles.base, styles[variant], selected && styles.selected, style, disabled && styles.disabled]}>
       <Text style={[styles.label, labelStyles[variant], selected && styles.labelSelected]}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
+const full = {
+  alignSelf: 'stretch',
+  minHeight: 52,
+  paddingHorizontal: 20,
+  paddingVertical: 12,
+} as const;
+
 const styles = StyleSheet.create({
-  base: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    ...Raised,
-  },
-  primary: {
-    alignSelf: 'stretch',
-    height: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: Palette.secondary,
-  },
-  outline: {
-    alignSelf: 'stretch',
-    height: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 2,
-    borderColor: Palette.primary,
-    backgroundColor: Palette.surface,
-  },
+  base: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  primary: { ...full, ...Raised, backgroundColor: Palette.primary },
+  outline: { ...full, borderWidth: 1, borderColor: Surface.hairline, backgroundColor: Palette.surface },
   secondary: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     backgroundColor: Palette.primary,
   },
-  danger: {
-    alignSelf: 'stretch',
-    height: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: Palette.danger,
-  },
+  danger: { ...full, backgroundColor: Palette.danger },
   selected: { backgroundColor: Palette.primary },
-  // A pressed button sinks back toward the page.
-  pressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.08, elevation: 1 },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: 0.45 },
   label: { textAlign: 'center' },
   labelSelected: { color: Palette.onPrimary },
 });
 
 const labelStyles = StyleSheet.create({
-  primary: { ...Type.bodyLgBold, lineHeight: undefined, color: Palette.onSecondary },
-  outline: { ...Type.bodyLgBold, lineHeight: undefined, color: Palette.primary },
-  secondary: { ...Type.body, color: Palette.onPrimarySoft },
-  danger: { ...Type.bodyLgBold, lineHeight: undefined, color: Palette.onPrimarySoft },
+  primary: { ...Type.bodyLgBold, color: Palette.onPrimary },
+  outline: { ...Type.bodyLgBold, color: Palette.text },
+  secondary: { ...Type.bodyBold, color: Palette.onPrimary },
+  danger: { ...Type.bodyLgBold, color: Palette.onPrimarySoft },
 });

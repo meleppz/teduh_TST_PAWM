@@ -1,20 +1,35 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { Mascot } from '@/components/Mascot';
+import { Icon, type IconName } from '@/components/Icon';
 import { RowCard } from '@/components/RowCard';
-import { TabHeader } from '@/components/ScreenHeader';
-import { HELP_BUTTON_SPACE } from '@/components/TabBar';
-import { Palette, Radius, Tones, Type } from '@/constants/theme';
+import { useTabSpace } from '@/components/TabBar';
+import { Card } from '@/components/ui/Card';
+import { CenterHero, layout } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Radius, Tones, Type, type Tone } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
+
+type Tile = { icon: IconName; tone: Tone; title: string; subtitle: string; href: Href };
+
+const TILES: Tile[][] = [
+  [
+    { icon: 'note', tone: 'blueSoft', title: 'Jurnal', subtitle: 'Catatan pribadi kamu', href: '/jurnal' },
+    { icon: 'notification', tone: 'yellow', title: 'Pengingat', subtitle: 'Atur jeda harianmu', href: '/pengingat' },
+  ],
+  [
+    { icon: 'graph', tone: 'yellowSoft', title: 'Wawasan Pola', subtitle: 'Kenali ritme perasaanmu', href: '/wawasan' },
+    { icon: 'settings', tone: 'blue', title: 'Privasi & Tentang', subtitle: 'Datamu tetap milikmu', href: '/privasi' },
+  ],
+];
 
 export default function ProfilScreen() {
   const { status, user, displayName, signOut, leaveGuest } = useAuth();
   const signedIn = status === 'signedIn';
+  const space = useTabSpace();
 
   // Whether the optional backup to the server is on. Undefined while it is being read.
   const [backupOn, setBackupOn] = useState<boolean | undefined>(undefined);
@@ -80,51 +95,32 @@ export default function ProfilScreen() {
     );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <TabHeader title="Profil" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
-          <Mascot name="hug" width={96} />
-          <Text style={[Type.title, styles.center]}>
-            {displayName || (signedIn ? 'Teman Teduh' : 'Tanpa akun')}
-          </Text>
-          <Text style={[Type.body, styles.center]}>
-            {signedIn ? (user?.email ?? '') : 'Datamu tersimpan di ponsel ini.'}
-          </Text>
-        </View>
+    <Screen sky="morning" edges={['top']}>
+      <ScrollView contentContainerStyle={[layout.content, styles.content, { paddingBottom: space }]}>
+        <CenterHero
+          mascot="wave"
+          width={150}
+          title={displayName || (signedIn ? 'Teman Teduh' : 'Tanpa akun')}
+          body={signedIn ? (user?.email ?? '') : 'Datamu tersimpan di ponsel ini.'}
+        />
 
-        <RowCard
-          icon="note"
-          tone="blueSoft"
-          title="Jurnal"
-          subtitle="Catatan pribadi kamu"
-          trailing="arrow-right"
-          onPress={() => router.push('/jurnal')}
-        />
-        <RowCard
-          icon="notification"
-          tone="yellow"
-          title="Pengingat"
-          subtitle="Atur jeda harianmu"
-          trailing="arrow-right"
-          onPress={() => router.push('/pengingat')}
-        />
-        <RowCard
-          icon="graph"
-          tone="yellowSoft"
-          title="Wawasan Pola"
-          subtitle="Kenali ritme perasaanmu"
-          trailing="arrow-right"
-          onPress={() => router.push('/wawasan')}
-        />
-        <RowCard
-          icon="settings"
-          tone="blue"
-          title="Privasi & Tentang"
-          subtitle="Datamu tetap milikmu"
-          trailing="arrow-right"
-          onPress={() => router.push('/privasi')}
-        />
+        {TILES.map((row) => (
+          <View key={row[0].title} style={layout.bento}>
+            {row.map((tile) => (
+              <Card
+                key={tile.title}
+                onPress={() => router.push(tile.href)}
+                accessibilityLabel={`${tile.title}. ${tile.subtitle}`}
+                style={[layout.tile, styles.tile]}>
+                <View style={[styles.bubble, { backgroundColor: Tones[tile.tone] }]}>
+                  <Icon name={tile.icon} />
+                </View>
+                <Text style={Type.subheading}>{tile.title}</Text>
+                <Text style={Type.soft}>{tile.subtitle}</Text>
+              </Card>
+            ))}
+          </View>
+        ))}
 
         {signedIn && backupOn !== undefined ? (
           <RowCard
@@ -132,7 +128,6 @@ export default function ProfilScreen() {
             tone="blueSoft"
             title="Cadangkan ke server"
             subtitle={backupOn ? 'Aktif · Jurnal tidak ikut dikirim' : 'Nonaktif · Datamu hanya di ponsel'}
-            trailing={backupOn ? 'toggle-on' : 'toggle-off'}
             role="switch"
             checked={backupOn}
             onPress={toggleBackup}
@@ -145,20 +140,19 @@ export default function ProfilScreen() {
           <Button variant="outline" label="Masuk atau daftar" onPress={() => void leaveGuest()} />
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
-  card: {
-    alignSelf: 'stretch',
+  content: { paddingTop: 16 },
+  tile: { gap: 6 },
+  bubble: {
+    width: 46,
+    height: 46,
+    borderRadius: Radius.pill,
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.yellow,
+    justifyContent: 'center',
+    marginBottom: 4,
   },
-  center: { textAlign: 'center' },
 });

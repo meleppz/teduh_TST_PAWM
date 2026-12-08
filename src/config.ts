@@ -4,3 +4,8 @@
  * offline and only the account features say that the server is not set up.
  */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+
+/** TidurKu, the sleep tracker of group nomtan, for the optional link on the Wawasan screen. */
+export const TIDURKU_URL = (process.env.EXPO_PUBLIC_TIDURKU_URL || 'https://nomtan.stei.fun/api')
+  .trim()
+  .replace(/\/+$/, '');

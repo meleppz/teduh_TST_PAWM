@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/checkin/Chip';
 import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
 import { StackHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
-import { Palette, Radius, Type } from '@/constants/theme';
+import { CenterHero, Hero, layout, Loading, Notice } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { COPING_EMOTIONS } from '@/data/copingSeed';
 import { hasAiConsent, saveAiConsent } from '@/services/aiConsent';
@@ -89,22 +89,19 @@ export default function StoryScreen() {
   const body = () => {
     if (status !== 'signedIn' || !userId) {
       return (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Mascot name="hug" width={120} />
-          <Text accessibilityRole="header" style={Type.title}>
-            Fitur ini butuh akun.
-          </Text>
-          <Text style={Type.bodyLg}>
-            Masuk dulu supaya ceritamu bisa diproses dengan aman lewat server Teduh. Latihan di tab
-            Coping tetap bisa dipakai tanpa akun.
-          </Text>
+        <ScrollView contentContainerStyle={layout.content}>
+          <CenterHero
+            mascot="lock"
+            title="Fitur ini butuh akun."
+            body="Masuk dulu supaya ceritamu bisa diproses dengan aman lewat server Teduh. Latihan di tab Coping tetap bisa dipakai tanpa akun."
+          />
           <Button label="Masuk atau daftar" onPress={() => void leaveGuest()} />
           <Button variant="outline" label="Kembali ke Coping" onPress={() => router.back()} />
         </ScrollView>
       );
     }
 
-    if (agreed === undefined) return null;
+    if (agreed === undefined) return <Loading />;
     if (!agreed) {
       return (
         <Consent
@@ -130,16 +127,17 @@ export default function StoryScreen() {
     }
 
     return (
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.headline}>
-            <Text accessibilityRole="header" style={[Type.title, styles.headlineText]}>
-              Lagi kenapa hari ini?
-            </Text>
-            <Mascot name={sending ? 'confused' : 'hug'} width={84} pop />
-          </View>
+      <KeyboardAvoidingView style={layout.flex} behavior="padding">
+        <ScrollView contentContainerStyle={layout.content} keyboardShouldPersistTaps="handled">
+          <Hero
+            title="Lagi kenapa hari ini?"
+            subtitle={sending ? 'Sebentar, aku baca dulu.' : 'Tulis sependek apa pun.'}
+            mascot={sending ? 'wait' : 'company'}
+            width={116}
+            pop
+          />
 
-          <View style={styles.chips}>
+          <View style={layout.chips}>
             {COPING_EMOTIONS.map((item) => (
               <Chip
                 key={item}
@@ -164,11 +162,7 @@ export default function StoryScreen() {
             hint={`${text.length}/${MAX_LENGTH} · Jangan tulis nama atau data pribadi.`}
           />
 
-          {error ? (
-            <View accessibilityLiveRegion="polite" style={styles.banner}>
-              <Text style={styles.bannerText}>{error}</Text>
-            </View>
-          ) : null}
+          {error ? <Notice message={error} /> : null}
 
           <Button
             label={sending ? 'Sedang mencari…' : 'Minta saran'}
@@ -182,10 +176,10 @@ export default function StoryScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky="calm">
       <StackHeader title="Cerita" />
       {body()}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -194,11 +188,8 @@ function Consent({ onAgree }: { onAgree: () => Promise<void> }) {
   const [adult, setAdult] = useState(false);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Mascot name="hug" width={110} />
-      <Text accessibilityRole="header" style={Type.title}>
-        Sebelum cerita
-      </Text>
+    <ScrollView contentContainerStyle={layout.content}>
+      <Hero title="Sebelum cerita" subtitle="Baca sebentar, ya." mascot="lock" width={104} />
       <InfoCard
         title="Dibantu AI"
         body="Ceritamu dikirim ke server Teduh, lalu ke Google Gemini untuk memilih satu latihan. Teduh tidak menyimpannya."
@@ -213,7 +204,7 @@ function Consent({ onAgree }: { onAgree: () => Promise<void> }) {
         title="Bukan konselor"
         body="Saran AI bisa keliru. Ini bukan diagnosis dan bukan pengganti bantuan profesional."
       />
-      <View style={styles.chips}>
+      <View style={layout.chips}>
         <Chip label="Saya berusia 18 tahun atau lebih" selected={adult} onPress={() => setAdult(!adult)} />
       </View>
       <Button label="Setuju, lanjut" onPress={() => void onAgree()} disabled={!adult} />
@@ -240,12 +231,8 @@ function Result({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Mascot name="shining" width={120} pop />
-      <Text accessibilityRole="header" style={Type.title}>
-        Coba ini, ya.
-      </Text>
-      <Text style={Type.bodyLg}>{message}</Text>
+    <ScrollView contentContainerStyle={layout.content}>
+      <CenterHero mascot="shining" width={160} title="Coba ini, ya." body={message} />
       <InfoCard
         tone="yellowSoft"
         title={technique.name}
@@ -253,7 +240,7 @@ function Result({
         actionLabel={journal ? 'Buka jurnal' : 'Mulai latihan'}
         onAction={start}
       />
-      <Text style={Type.caption}>
+      <Text style={[Type.caption, layout.centerText]}>
         {source === 'ai'
           ? 'Saran ini dibuat AI dan bisa keliru. Bukan pengganti bantuan profesional.'
           : 'Saran AI sedang tidak tersedia. Ini pilihan dari rekomendasi biasa.'}
@@ -263,20 +250,3 @@ function Result({
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  flex: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  headline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headlineText: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  banner: {
-    padding: 14,
-    borderRadius: Radius.md,
-    backgroundColor: '#FFF5F5', // Danger/50
-    borderWidth: 1.5,
-    borderColor: Palette.danger,
-  },
-  bannerText: { ...Type.bodyBold, color: Palette.error },
-});

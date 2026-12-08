@@ -1,13 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { InfoCard } from '@/components/InfoCard';
 import { RowCard } from '@/components/RowCard';
 import { StackHeader } from '@/components/ScreenHeader';
-import { Palette, Type } from '@/constants/theme';
+import { ActionBar, Hero, layout, Loading } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
 import {
   DEFAULT_REMINDERS,
   ensureNotificationPermission,
@@ -60,22 +60,27 @@ export default function ReminderScreen() {
   const zone = timeZoneLabel().short;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen>
       <StackHeader title="Pengingat" />
-      {settings === undefined ? null : (
+      {settings === undefined ? (
+        <Loading />
+      ) : (
         <>
-          <ScrollView contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={Type.title}>
-              Jeda yang kamu pilih.
-            </Text>
-            <Text style={Type.bodyLg}>Pengingat lembut, sesuai ritmemu.</Text>
+          <ScrollView contentContainerStyle={layout.content}>
+            {/* The cloud rings its bell while a reminder is on, and dozes while none is. */}
+            <Hero
+              title={'Jeda yang\nkamu pilih.'}
+              subtitle="Pengingat lembut, sesuai ritmemu."
+              mascot={settings.dailyEnabled || settings.who5Enabled ? 'bell' : 'sleep'}
+              width={124}
+              pop
+            />
 
             <RowCard
               icon="notification"
               tone="yellow"
               title="Check-in harian"
               subtitle={settings.dailyEnabled ? 'Aktif · Setiap hari' : 'Nonaktif'}
-              trailing={settings.dailyEnabled ? 'toggle-on' : 'toggle-off'}
               role="switch"
               checked={settings.dailyEnabled}
               onPress={() => toggle('dailyEnabled')}
@@ -84,6 +89,7 @@ export default function ReminderScreen() {
               icon="clock"
               tone="blue"
               title="Waktu pengingat"
+              trailing="arrow-right"
               subtitle={`${formatReminderTime(settings.hour, settings.minute)}${zone ? ` ${zone}` : ''}`}
               onPress={() => router.push('/pengingat/waktu')}
             />
@@ -92,7 +98,6 @@ export default function ReminderScreen() {
               tone="blueSoft"
               title="Pengingat WHO-5"
               subtitle={settings.who5Enabled ? 'Aktif · Setiap 14 hari' : 'Nonaktif · Setiap 14 hari'}
-              trailing={settings.who5Enabled ? 'toggle-on' : 'toggle-off'}
               role="switch"
               checked={settings.who5Enabled}
               onPress={() => toggle('who5Enabled')}
@@ -104,22 +109,11 @@ export default function ReminderScreen() {
               body="Pengingat bukan kewajiban. Kamu bisa mematikannya kapan saja."
             />
           </ScrollView>
-          <View style={styles.actionBar}>
+          <ActionBar>
             <Button label="Selesai" onPress={() => router.back()} />
-          </View>
+          </ActionBar>
         </>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
-});

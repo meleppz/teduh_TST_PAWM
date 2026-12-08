@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { StackHeader } from '@/components/ScreenHeader';
-import { FontFamily, Palette, Radius, Tones, Type } from '@/constants/theme';
+import { Card } from '@/components/ui/Card';
+import { ActionBar, CenterHero, layout, Loading, Pill } from '@/components/ui/parts';
+import { Screen } from '@/components/ui/Screen';
+import { Palette, Radius, Tones, Type } from '@/constants/theme';
 import {
   getReminderSettings,
   saveReminderSettings,
@@ -34,7 +36,7 @@ function Step({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={label}
       onPress={onPress}
-      style={styles.cell}>
+      style={[styles.cell, big && styles.cellBig]}>
       <Text style={big ? styles.big : styles.small}>{text}</Text>
     </Pressable>
   );
@@ -77,20 +79,19 @@ export default function ReminderTimeScreen() {
     );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <Screen sky="calm">
       <StackHeader title="Pengingat" />
-      {time === undefined ? null : (
+      {time === undefined ? (
+        <Loading />
+      ) : (
         <>
-          <View style={styles.content}>
-            <Text accessibilityRole="header" style={Type.title}>
-              Kapan enaknya jeda?
-            </Text>
-            <Text style={Type.bodyLg}>Pilih jam check-in harianmu.</Text>
+          <ScrollView contentContainerStyle={layout.content}>
+            <CenterHero mascot="bell" width={140} title="Kapan enaknya jeda?" body="Pilih jam check-in harianmu." />
 
-            <View style={styles.picker}>
+            <Card style={styles.picker}>
               <View style={styles.row}>
                 <Step text={pad(wrap(time.hour - 1, 24))} label="Jam sebelumnya" onPress={() => shift(-1, 0)} />
-                <Text style={styles.colon}>:</Text>
+                <Text style={styles.colon}> </Text>
                 <Step
                   text={pad(wrap(time.minute - MINUTE_STEP, 60))}
                   label="Menit sebelumnya"
@@ -104,45 +105,33 @@ export default function ReminderTimeScreen() {
               </View>
               <View style={styles.row}>
                 <Step text={pad(wrap(time.hour + 1, 24))} label="Jam berikutnya" onPress={() => shift(1, 0)} />
-                <Text style={styles.colon}>:</Text>
+                <Text style={styles.colon}> </Text>
                 <Step
                   text={pad(wrap(time.minute + MINUTE_STEP, 60))}
                   label="Menit berikutnya"
                   onPress={() => shift(0, 1)}
                 />
               </View>
-            </View>
+            </Card>
 
-            <Text style={Type.body}>{timeZoneLabel().long}</Text>
-          </View>
-          <View style={styles.actionBar}>
+            <Pill label={timeZoneLabel().long} />
+          </ScrollView>
+          <ActionBar>
             <Button label="Simpan waktu" onPress={save} disabled={saving} />
-          </View>
+          </ActionBar>
         </>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.background },
-  content: { flex: 1, paddingHorizontal: 24, gap: 16 },
-  picker: {
-    gap: 16,
-    paddingVertical: 24,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.yellow,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
-  cell: { minWidth: 96, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  small: { ...Type.heading, textAlign: 'center' },
-  big: { ...Type.heading, fontSize: 48, lineHeight: 60, fontFamily: FontFamily.displayHeavy },
-  colon: { ...Type.heading },
-  colonBig: { fontSize: 48, lineHeight: 60, fontFamily: FontFamily.displayHeavy },
-  actionBar: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
-  },
+  picker: { gap: 10, paddingVertical: 20, backgroundColor: Palette.surface },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  cell: { minWidth: 104, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },
+  cellBig: { backgroundColor: Tones.yellow, paddingVertical: 6 },
+  small: { ...Type.heading, opacity: 0.45, fontVariant: ['tabular-nums'] },
+  big: { ...Type.stat, fontSize: 48, lineHeight: 60 },
+  colon: { ...Type.heading, width: 14, textAlign: 'center' },
+  colonBig: { ...Type.stat },
 });

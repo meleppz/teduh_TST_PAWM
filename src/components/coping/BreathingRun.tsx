@@ -1,22 +1,31 @@
-import { Image } from 'expo-image';
-import { useEffect, useReducer, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useReducer, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
-import { Radius, Tones, Type } from '@/constants/theme';
+import { Haven } from '@/components/haven/Haven';
+import { layout, Pill } from '@/components/ui/parts';
+import { Motion } from '@/constants/motion';
+import { Radius, Ramp, Type } from '@/constants/theme';
 import type { BreathingPhase, CopingTechnique } from '@/data/copingSeed';
 
-const CIRCLE = require('@/assets/icons/breath-circle.svg');
-
-/** The circle is 144 px at rest and 176 px when full (Figma). */
-const CIRCLE_SIZE = 144;
-const FULL_SCALE = 176 / 144;
-
-const PHASE_COPY: Record<BreathingPhase['key'], { title: string; caption: string }> = {
-  inhale: { title: 'Tarik napas', caption: 'Tarik napas perlahan lewat hidung.' },
-  hold: { title: 'Tahan sebentar', caption: 'Tahan senyamannya. Nggak perlu dipaksakan.' },
-  exhale: { title: 'Embuskan pelan', caption: 'Lepaskan napas perlahan lewat mulut.' },
+const PHASE_COPY: Record<BreathingPhase['key'], { short: string; title: string; caption: string }> = {
+  inhale: { short: 'Tarik', title: 'Tarik napas', caption: 'Tarik napas perlahan lewat hidung.' },
+  hold: { short: 'Tahan', title: 'Tahan sebentar', caption: 'Tahan senyamannya. Nggak perlu dipaksakan.' },
+  exhale: { short: 'Embus', title: 'Embuskan pelan', caption: 'Lepaskan napas perlahan lewat mulut.' },
 };
+
+/** Diameter of the soft glow behind Haven. */
+const AURA = 290;
 
 type State = { round: number; phase: number; remaining: number; finished: boolean };
 
@@ -47,7 +56,7 @@ type Props = {
   onFinish: () => void;
 };
 
-/** Timed breathing guide (4-7-8 and slow 5-5): a circle that grows, holds and shrinks (Figma "Sesi" frames). */
+/** Timed breathing guide (4-7-8 and slow 5-5): Haven breathes along, so you can follow it. */
 export function BreathingRun({ technique, paused, onPause, onResume, onCancel, onFinish }: Props) {
   const { breathing } = technique;
   const [state, tick] = useReducer(reducer(breathing), {
@@ -56,7 +65,10 @@ export function BreathingRun({ technique, paused, onPause, onResume, onCancel, o
     remaining: breathing.phases[0].seconds,
     finished: false,
   });
-  const [scale] = useState(() => new Animated.Value(1));
+  const reduced = useReducedMotion();
+  /** 0 = breathed out, 1 = full. */
+  const breath = useSharedValue(0);
+  const hover = useSharedValue(0);
   const remainingRef = useRef(state.remaining);
 
   useEffect(() => {
@@ -74,51 +86,86 @@ export function BreathingRun({ technique, paused, onPause, onResume, onCancel, o
     if (state.finished) onFinish();
   }, [state.finished, onFinish]);
 
-  // Grow while inhaling, stay while holding, shrink while exhaling.
+  // Haven fills up while inhaling, stays full while holding and empties while exhaling.
   const phase = breathing.phases[state.phase];
   useEffect(() => {
-    if (paused || state.finished) {
-      scale.stopAnimation();
+    if (paused || state.finished || phase.key === 'hold') return;
+    breath.set(
+      withTiming(phase.key === 'inhale' ? 1 : 0, {
+        duration: remainingRef.current * 1000,
+        easing: Motion.easeBreath,
+        // With reduced motion Haven stays put; only the glow still fades along.
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
+    return () => cancelAnimation(breath);
+  }, [state.round, state.phase, paused, state.finished, phase.key, breath]);
+
+  // Holding feels weightless: a small slow hover.
+  const holding = phase.key === 'hold' && !paused && !state.finished;
+  useEffect(() => {
+    if (!holding || reduced) {
+      hover.set(withTiming(0, { duration: 600, easing: Motion.easeBreath }));
       return;
     }
-    if (phase.key === 'hold') {
-      scale.setValue(FULL_SCALE);
-      return;
-    }
-    Animated.timing(scale, {
-      toValue: phase.key === 'inhale' ? FULL_SCALE : 1,
-      duration: remainingRef.current * 1000,
-      easing: Easing.inOut(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-    return () => scale.stopAnimation();
-  }, [state.round, state.phase, paused, state.finished, phase.key, scale]);
+    hover.set(withRepeat(withTiming(1, { duration: 1800, easing: Motion.easeBreath }), -1, true));
+    return () => cancelAnimation(hover);
+  }, [holding, reduced, hover]);
+
+  const hoverStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -7 * hover.get() }] }));
+  const auraStyle = useAnimatedStyle(() => ({
+    opacity: 0.3 + 0.55 * breath.get() + 0.15 * hover.get(),
+    transform: [{ scale: reduced ? 1 : 0.76 + 0.24 * breath.get() + 0.04 * hover.get() }],
+  }));
 
   const copy = PHASE_COPY[phase.key];
 
   return (
     <>
-      <Text style={Type.bodyBold}>
-        {paused ? 'Sesi dijeda' : `${technique.name} · putaran ${state.round + 1} dari ${breathing.rounds}`}
-      </Text>
-      <Text accessibilityRole="header" style={Type.title}>
+      <Pill
+        label={paused ? 'Sesi dijeda' : `${technique.name} · putaran ${state.round + 1} dari ${breathing.rounds}`}
+      />
+      <Text accessibilityRole="header" style={[Type.title, layout.centerText]}>
         {paused ? 'Ambil waktumu' : copy.title}
       </Text>
 
-      <View style={styles.card}>
-        <View style={styles.circleBox}>
-          <Animated.View style={{ transform: [{ scale }] }}>
-            <Image source={CIRCLE} style={styles.circle} contentFit="contain" accessible={false} />
-          </Animated.View>
-        </View>
-        <Text
-          accessibilityLiveRegion={paused ? 'polite' : 'none'}
-          style={[Type.display, styles.count]}>
-          {paused ? 'Timer berhenti' : `${state.remaining} detik`}
-        </Text>
+      <View style={styles.stage}>
+        <Animated.View style={[styles.aura, auraStyle]}>
+          <Svg width={AURA} height={AURA}>
+            <Defs>
+              <RadialGradient id="aura" cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={Ramp.primary[300]} stopOpacity={0.75} />
+                <Stop offset="0.6" stopColor={Ramp.primary[200]} stopOpacity={0.45} />
+                <Stop offset="1" stopColor={Ramp.primary[100]} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={AURA / 2} cy={AURA / 2} r={AURA / 2} fill="url(#aura)" />
+          </Svg>
+        </Animated.View>
+        <Animated.View style={hoverStyle}>
+          <Haven pose="breathe" width={190} idle={false} breath={breath} mouth={phase.key === 'exhale' ? 'o' : 'tiny'} />
+        </Animated.View>
       </View>
 
-      <Text style={Type.bodyLg}>{paused ? 'Lanjut saat kamu siap.' : copy.caption}</Text>
+      <Text
+        accessibilityLiveRegion={paused ? 'polite' : 'none'}
+        style={paused ? [Type.heading, layout.centerText] : styles.count}>
+        {paused ? 'Timer berhenti' : state.remaining}
+        {paused ? null : <Text style={Type.soft}> detik</Text>}
+      </Text>
+
+      <View style={styles.track}>
+        {breathing.phases.map((item, index) => (
+          <View key={`${item.key}-${index}`} style={[styles.phase, { flex: item.seconds }]}>
+            <View style={[styles.bar, index <= state.phase && styles.barOn]} />
+            <Text style={index === state.phase ? Type.captionBold : Type.caption}>
+              {`${PHASE_COPY[item.key].short} ${item.seconds}`}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={[Type.bodyLg, layout.centerText]}>{paused ? 'Lanjut saat kamu siap.' : copy.caption}</Text>
 
       {paused ? (
         <Button label="Lanjutkan sesi" onPress={onResume} />
@@ -131,16 +178,12 @@ export function BreathingRun({ technique, paused, onPause, onResume, onCancel, o
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 16,
-    paddingVertical: 32,
-    borderRadius: Radius.lg,
-    backgroundColor: Tones.blue,
-  },
-  // Fixed box so the card does not jump while the circle grows and shrinks.
-  circleBox: { width: 176, height: 176, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: CIRCLE_SIZE, height: CIRCLE_SIZE },
-  count: { textAlign: 'center' },
+  // Fixed box so the screen does not jump while the cloud grows and shrinks.
+  stage: { alignSelf: 'stretch', height: 264, alignItems: 'center', justifyContent: 'center' },
+  aura: { position: 'absolute', width: AURA, height: AURA, borderRadius: Radius.pill },
+  count: { ...Type.stat, fontSize: 52, lineHeight: 62, textAlign: 'center' },
+  track: { flexDirection: 'row', gap: 6, alignSelf: 'stretch' },
+  phase: { alignItems: 'center', gap: 4 },
+  bar: { alignSelf: 'stretch', height: 8, borderRadius: Radius.pill, backgroundColor: Ramp.primary[100] },
+  barOn: { backgroundColor: Ramp.primary[500] },
 });

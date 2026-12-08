@@ -75,6 +75,7 @@ function Navigator() {
         <Stack.Screen name="pengingat" />
         <Stack.Screen name="pengingat/waktu" />
         <Stack.Screen name="privasi" />
+        <Stack.Screen name="privasi/bagikan" />
         <Stack.Screen name="privasi/hapus" />
         <Stack.Screen name="privasi/terhapus" />
         <Stack.Screen name="krisis" />

@@ -177,6 +177,17 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
     createCopingSession: (token: string, body: CopingSessionBody) =>
       request<{ id: number }>('/coping/sessions', { method: 'POST', token, body }),
 
+    /** The groups that can be given access to the well-being summary. */
+    listConsentGroups: (token: string) => request<{ group: string }[]>('/consent-groups', { token }),
+
+    listConsents: (token: string) => request<{ group: string; grantedAt: string }[]>('/consents', { token }),
+
+    grantConsent: (token: string, group: string) =>
+      request<{ group: string }>(`/consents/${encodeURIComponent(group)}`, { method: 'PUT', token }),
+
+    revokeConsent: (token: string, group: string) =>
+      request<void>(`/consents/${encodeURIComponent(group)}`, { method: 'DELETE', token }),
+
     /** Sends a short story to get one coping suggestion. Needs consent and age 18+. */
     copingAssist: (token: string, story: { text: string; emotion: string }) =>
       request<AssistResponse>('/coping/assist', {

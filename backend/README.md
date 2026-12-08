@@ -77,6 +77,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `POST /coping/sessions` | JWT | Catat sesi (yang dibatalkan tidak dihitung) |
 | `GET /coping/recommendations?emotion=` | JWT | Teknik diurutkan menurut efektivitas bagi pengguna |
 | `POST /coping/assist` | JWT | Cerita singkat, dapat saran satu teknik (memakai Gemini) |
+| `GET /consent-groups` | JWT | Kelompok yang bisa diberi izin (punya API key aktif) |
 | `GET /consents`, `PUT/DELETE /consents/{group}` | JWT | Beri atau cabut izin kelompok membaca ringkasan |
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |
 | `GET /partner/users/{userId}/wellbeing-summary` | `X-API-Key` | Ringkasan wellbeing (hanya bila ada consent) |
@@ -141,9 +142,9 @@ Butuh Node.js 22.12 atau lebih baru.
 cd backend
 npm install
 cp .env.example .env      # isi JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
-npm run seed              # membuat admin dan akun uji dengan data uji
+npm run seed              # admin dan 5 akun uji; jalankan lagi untuk menyegarkan datanya
 npm run dev               # http://localhost:3000/api/docs
-npm test                  # 51 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
+npm test                  # 53 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
 npm run check:gemini      # uji API key Gemini dengan satu cerita rekaan
 ```
 
@@ -156,8 +157,10 @@ Hanya kontainer microservice yang berjalan di STB. Jangan jalankan frontend, bui
 3. Anggota A membuat tunnel di dashboard Cloudflare: public hostname `teduh.stei.site`, type HTTP, URL `gateway:80`. Salin token tunnel ke `TUNNEL_TOKEN` di `.env`.
 4. `docker compose up -d --build`
 5. Periksa: `docker compose logs tunnel | tail -3` lalu `curl https://teduh.stei.site/api/health`.
-6. Buat admin dan akun uji: `docker compose exec core-service node --experimental-sqlite --disable-warning=ExperimentalWarning src/seed.js`
-7. Terbitkan API key untuk tiap kelompok lewat `POST /admin/api-keys` (token admin), lalu catat di API Registry.
+6. Terbitkan API key untuk tiap kelompok lewat `POST /admin/api-keys` (token admin), lalu catat di API Registry. Admin dibuat saat server pertama menyala.
+7. Buat akun uji: `docker compose exec core-service node --experimental-sqlite --disable-warning=ExperimentalWarning src/seed.js`
+
+Seed membuat 5 akun uji (`uji@teduh.example`, `uji2@…` sampai `uji5@…`), cukup untuk indeks agregat. Akun uji pertama otomatis memberi izin ke semua kelompok yang sudah punya API key, dan `userId`-nya dicetak untuk dibagikan ke kelompok itu. Ringkasan hanya menghitung 7 hari terakhir, jadi jalankan seed lagi sebelum demo: data akun uji diganti dengan data baru, akun lain tidak disentuh.
 
 Pantau beban dengan `docker stats` dan `free -h`.
 
@@ -193,7 +196,7 @@ Isi tabel ini bersama kelompok yang memakai API Teduh, dan salin ke README merek
 ```text
 backend/
   src/                 kode: app.js, db.js, auth.js, routes/, utils/
-  test/                51 tes API (api.test.js, assist.test.js, migration.test.js)
+  test/                53 tes (api, assist, migration, testData)
   openapi.yaml         kontrak API
   Dockerfile  docker-compose.yml  nginx/default.conf
   scripts/backup.sh    backup database

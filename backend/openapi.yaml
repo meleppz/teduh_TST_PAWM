@@ -784,6 +784,31 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: postCopingAssist
+  /consent-groups:
+    get:
+      tags:
+        - Izin (consent)
+      summary: Kelompok yang bisa diberi izin
+      description: Kelompok yang punya API key aktif. Dipakai aplikasi untuk menampilkan pilihan izin.
+      operationId: getConsentGroups
+      responses:
+        "200":
+          description: Daftar kelompok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    group:
+                      type: string
+              example:
+                - group: sehatdekat
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /consents:
     get:
       tags:

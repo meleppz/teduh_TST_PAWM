@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
+import { RowCard } from '@/components/RowCard';
 import { StackHeader } from '@/components/ScreenHeader';
 import { Palette, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
@@ -36,6 +37,14 @@ export default function PrivacyScreen() {
           tone="yellowSoft"
           title="Kamu yang pegang kendali"
           body="Kamu bisa menghapus seluruh data kapan saja. Menghapus aplikasi juga bisa menghapus catatanmu."
+        />
+        <RowCard
+          icon="lock"
+          tone="blueSoft"
+          title="Bagikan ke aplikasi lain"
+          subtitle="Atur siapa yang boleh melihat ringkasanmu"
+          trailing="arrow-right"
+          onPress={() => router.push('/privasi/bagikan')}
         />
         <Text style={Type.subheading}>Tentang Teduh</Text>
         <Text style={Type.bodyLg}>

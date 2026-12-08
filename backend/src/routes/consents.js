@@ -13,6 +13,14 @@ const groupParam = z.object({ group: GROUP_SLUG });
 export function consentRoutes({ db }) {
   const router = Router();
 
+  /** The groups consent can be given to: those with an active API key. */
+  router.get('/consent-groups', (_req, res) => {
+    const rows = db
+      .prepare('SELECT DISTINCT group_slug FROM api_keys WHERE revoked_at IS NULL ORDER BY group_slug')
+      .all();
+    res.json(rows.map((r) => ({ group: r.group_slug })));
+  });
+
   router.get('/consents', (req, res) => {
     const rows = db
       .prepare('SELECT group_slug, granted_at FROM consents WHERE user_id = ? AND revoked_at IS NULL ORDER BY granted_at')

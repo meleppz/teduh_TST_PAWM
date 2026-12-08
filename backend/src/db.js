@@ -89,6 +89,13 @@ const TECHNIQUES = [
   ['napas-478', 'Napas 4–7–8', 2, 'Memberi ruang untuk melambat. Ikuti senyamannya.', 'guided', 1],
   ['kembali-ke-sekitar', 'Kembali ke sekitar', 3, 'Perhatikan hal-hal yang bisa kamu lihat dan rasakan.', 'guided', 2],
   ['tulis-lalu-lepaskan', 'Tulis, lalu lepaskan', 5, 'Tuang isi kepala ke catatan pribadi.', 'journal', 3],
+  ['relaksasi-otot', 'Relaksasi otot', 5, 'Tegangkan lalu lemaskan tubuh, bagian demi bagian.', 'guided', 4],
+  ['napas-pelan', 'Napas pelan', 5, 'Tarik 5 hitungan, embuskan 5 hitungan. Tanpa menahan napas.', 'guided', 5],
+  ['satu-langkah-kecil', 'Satu langkah kecil', 3, 'Pilih satu hal ringan yang tertunda, lalu mulai.', 'guided', 6],
+  ['jeda-untuk-diri', 'Jeda untuk diri sendiri', 5, 'Bersikap lebih lembut ke diri sendiri saat lagi berat.', 'guided', 7],
+  ['periksa-pikiran', 'Periksa pikiran', 5, 'Lihat lagi pikiran yang bikin cemas atau berat.', 'guided', 8],
+  ['sapa-satu-orang', 'Sapa satu orang', 3, 'Terhubung lagi lewat satu pesan pendek.', 'guided', 9],
+  ['redakan-amarah', 'Redakan amarah', 3, 'Beri jarak sebentar sebelum bereaksi.', 'guided', 10],
 ];
 
 /** Columns added after the first release: a database that already exists gets them here. */

@@ -176,6 +176,7 @@ async function pushCopingSessions(db: Db, t: string): Promise<number> {
        LEFT JOIN sync_map s ON s.kind = 'coping' AND s.local_id = c.id
       WHERE s.local_id IS NULL ORDER BY c.created_at`,
   );
+  let pushed = 0;
   for (const row of rows) {
     const sent = await attempt(() =>
       api.createCopingSession(t, {
@@ -187,9 +188,13 @@ async function pushCopingSessions(db: Db, t: string): Promise<number> {
         recordedAt: row.created_at,
       }),
     );
-    await markSent(db, 'coping', row.id, sent === SKIP ? null : sent.id);
+    // Refused sessions stay unsent and are tried again: a server that has not been updated yet
+    // does not know a newer technique, but will later.
+    if (sent === SKIP) continue;
+    await markSent(db, 'coping', row.id, sent.id);
+    pushed += 1;
   }
-  return rows.length;
+  return pushed;
 }
 
 /**

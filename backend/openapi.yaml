@@ -88,6 +88,7 @@ paths:
                   type: string
                   minLength: 8
                   maxLength: 72
+                  description: Harus mengandung huruf dan angka.
                 displayName:
                   type: string
                   maxLength: 40

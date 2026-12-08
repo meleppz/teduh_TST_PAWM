@@ -17,6 +17,7 @@ import { Palette, Radius, Tones, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { describeError, type FieldErrors } from '@/services/api';
 import {
+  PASSWORD_RULES,
   validateDisplayName,
   validateEmail,
   validateLoginPassword,
@@ -138,6 +139,12 @@ export function AuthForm({ mode }: Props) {
               clear('email');
             }}
             error={fields.email}
+            // Registration points out a wrong format as soon as the field is left.
+            onBlur={() => {
+              if (mode === 'register' && email) {
+                setFields((current) => ({ ...current, email: validateEmail(email) ?? undefined }));
+              }
+            }}
             placeholder="nama@email.com"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -155,7 +162,6 @@ export function AuthForm({ mode }: Props) {
               clear('password');
             }}
             error={fields.password}
-            hint={mode === 'register' ? 'Minimal 8 karakter.' : undefined}
             password
             autoCapitalize="none"
             autoCorrect={false}
@@ -164,6 +170,8 @@ export function AuthForm({ mode }: Props) {
             returnKeyType="done"
             onSubmitEditing={submit}
           />
+
+          {mode === 'register' ? <PasswordChecklist password={password} /> : null}
 
           <Button label={submitting ? 'Memproses…' : copy.action} onPress={submit} disabled={submitting} />
 
@@ -190,7 +198,29 @@ export function AuthForm({ mode }: Props) {
   );
 }
 
+/** The password rules, each ticked as soon as the typed password meets it. */
+function PasswordChecklist({ password }: { password: string }) {
+  return (
+    <View style={styles.rules}>
+      {PASSWORD_RULES.map((rule) => {
+        const met = rule.test(password);
+        return (
+          <Text
+            key={rule.label}
+            accessibilityLabel={`${rule.label}: ${met ? 'sudah' : 'belum'}`}
+            style={met ? styles.ruleMet : Type.caption}>
+            {`${met ? '✓' : '○'}  ${rule.label}`}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Pulled toward the password field it belongs to.
+  rules: { marginTop: -8, gap: 2 },
+  ruleMet: { ...Type.captionBold, color: Palette.primary },
   screen: { flex: 1, backgroundColor: Palette.background },
   flex: { flex: 1 },
   content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 16 },

@@ -17,10 +17,13 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   profil: { label: 'Profil', icon: 'profile' },
 };
 
-/** Crisis-help button (FR-29) stacked above the main navigation. */
+/** Height of the area the floating help button covers; tab screens pad their content by this. */
+export const HELP_BUTTON_SPACE = 72;
+
+/** Crisis-help button (FR-29) floating over the screen, just above the main navigation. */
 function HelpBar() {
   return (
-    <View style={styles.help}>
+    <View style={styles.help} pointerEvents="box-none">
       <Button
         variant="outline"
         label="Butuh bantuan?"
@@ -35,7 +38,9 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View>
+    // Pulled up over the screen, so only the button itself covers the content. "box-none" lets
+    // touches beside the button reach the screen underneath.
+    <View style={styles.container} pointerEvents="box-none">
       <HelpBar />
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {state.routes.map((route, index) => {
@@ -71,12 +76,12 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
 }
 
 const styles = StyleSheet.create({
+  container: { marginTop: -HELP_BUTTON_SPACE },
   help: {
+    height: HELP_BUTTON_SPACE,
     alignItems: 'flex-end',
     paddingHorizontal: 24,
     paddingTop: 8,
-    paddingBottom: 16,
-    backgroundColor: Palette.background,
   },
   helpButton: { alignSelf: 'auto', width: 160 },
   bar: {

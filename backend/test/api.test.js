@@ -19,6 +19,12 @@ describe('system and auth', () => {
     assert.equal(weak.status, 400);
     assert.equal(weak.body.error.code, 'VALIDATION_ERROR');
 
+    // Long enough, but only letters or only digits.
+    for (const password of ['hurufsaja', '1234567890']) {
+      const res = await api.call('POST', '/auth/register', { body: { email: 'a@teduh.test', password } });
+      assert.equal(res.status, 400);
+    }
+
     const first = await api.call('POST', '/auth/register', { body: { email: 'dup@teduh.test', password: 'Password123' } });
     assert.equal(first.status, 201);
     const second = await api.call('POST', '/auth/register', { body: { email: 'DUP@teduh.test', password: 'Password123' } });
@@ -207,7 +213,7 @@ describe('coping', () => {
     const user = await api.newUser();
     const res = await api.call('GET', '/coping/techniques', { token: user.token });
     assert.equal(res.status, 200);
-    assert.equal(res.body.length, 3);
+    assert.equal(res.body.length, 10);
   });
 
   it('ranks by the real mood gain and ignores cancelled sessions', async () => {
@@ -233,12 +239,20 @@ describe('coping', () => {
     assert.equal(res.body.sessionCount, 2);
     assert.equal(res.body.techniques[0].id, 'kembali-ke-sekitar');
     assert.equal(res.body.techniques[0].averageMoodChange, 2);
-    assert.equal(res.body.techniques[2].id, 'tulis-lalu-lepaskan');
-    assert.equal(res.body.techniques[2].sessions, 0);
+    // The cancelled one earned no place among the results: it counts as untried.
+    assert.equal(res.body.techniques.find((x) => x.id === 'tulis-lalu-lepaskan').sessions, 0);
+    // After the two with results come the other techniques that suit the emotion.
+    assert.equal(res.body.techniques[2].id, 'napas-pelan');
 
     const none = await api.call('GET', '/coping/recommendations?emotion=Marah', { token: t });
     assert.equal(none.body.sessionCount, 0);
-    assert.equal(none.body.techniques[0].id, 'napas-478');
+    assert.equal(none.body.techniques[0].id, 'redakan-amarah');
+
+    // No emotion, or one without a table entry, keeps the catalogue order.
+    for (const query of ['', '?emotion=Bingung', '?emotion=constructor']) {
+      const plain = await api.call('GET', `/coping/recommendations${query}`, { token: t });
+      assert.equal(plain.body.techniques[0].id, 'napas-478');
+    }
   });
 
   it('keeps the recorded time and does not duplicate a session that is sent twice', async () => {

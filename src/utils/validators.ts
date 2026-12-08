@@ -12,11 +12,18 @@ export function validateEmail(value: string): string | null {
   return null;
 }
 
-/** For registration: the rule the server also enforces. */
+/** What a new password needs. The registration form ticks these off while typing. */
+export const PASSWORD_RULES = [
+  { label: `Minimal ${PASSWORD_MIN_LENGTH} karakter`, test: (value: string) => value.length >= PASSWORD_MIN_LENGTH },
+  { label: 'Ada huruf', test: (value: string) => /[A-Za-z]/.test(value) },
+  { label: 'Ada angka', test: (value: string) => /\d/.test(value) },
+];
+
+/** For registration: the same rules the server enforces. */
 export function validateNewPassword(value: string): string | null {
   if (!value) return 'Buat kata sandi dulu.';
-  if (value.length < PASSWORD_MIN_LENGTH) return `Kata sandi minimal ${PASSWORD_MIN_LENGTH} karakter.`;
   if (value.length > 72) return 'Kata sandi maksimal 72 karakter.';
+  if (!PASSWORD_RULES.every((rule) => rule.test(value))) return 'Kata sandi belum memenuhi syarat di bawah.';
   return null;
 }
 

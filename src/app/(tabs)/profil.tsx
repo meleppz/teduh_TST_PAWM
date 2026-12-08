@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { Mascot } from '@/components/Mascot';
 import { RowCard } from '@/components/RowCard';
 import { TabHeader } from '@/components/ScreenHeader';
+import { HELP_BUTTON_SPACE } from '@/components/TabBar';
 import { Palette, Radius, Tones, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
@@ -150,7 +151,7 @@ export default function ProfilScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
   card: {
     alignSelf: 'stretch',
     alignItems: 'center',

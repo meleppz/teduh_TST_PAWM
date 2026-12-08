@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
 import { Mascot } from '@/components/Mascot';
 import { TabHeader } from '@/components/ScreenHeader';
+import { HELP_BUTTON_SPACE } from '@/components/TabBar';
 import { MoodColors, Palette, Radius, Tones, Type } from '@/constants/theme';
 import { MOOD_HEADLINES, MOODS } from '@/data/labels';
 import { useAuth } from '@/context/AuthContext';
@@ -103,7 +104,7 @@ export default function BerandaScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 24, paddingBottom: HELP_BUTTON_SPACE + 8, gap: 16 },
   hero: {
     alignSelf: 'stretch',
     gap: 12,

@@ -8,7 +8,12 @@ import { conflict, parse, unauthorized } from '../utils/errors.js';
 
 const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(120),
-  password: z.string().min(8, 'Kata sandi minimal 8 karakter.').max(72),
+  password: z
+    .string()
+    .min(8, 'Kata sandi minimal 8 karakter.')
+    .max(72)
+    .regex(/[A-Za-z]/, 'Kata sandi harus mengandung huruf.')
+    .regex(/\d/, 'Kata sandi harus mengandung angka.'),
   displayName: z.string().trim().max(40).optional().default(''),
 });
 

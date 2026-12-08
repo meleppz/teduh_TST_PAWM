@@ -65,7 +65,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | Metode dan path | Auth | Fungsi |
 |---|---|---|
 | `GET /health` | – | Cek layanan hidup |
-| `POST /auth/register` | – | Daftar (email, password minimal 8 karakter) |
+| `POST /auth/register` | – | Daftar (email, password minimal 8 karakter, ada huruf dan angka) |
 | `POST /auth/login` | – | Masuk, mendapat token JWT berisi peran |
 | `GET /me`, `DELETE /me` | JWT | Profil; hapus akun dan seluruh datanya |
 | `POST /mood-entries` | JWT | Simpan check-in (mood 1–5, energi 1–5, emosi, konteks) |

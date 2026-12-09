@@ -5,6 +5,7 @@ import { addDays, localDay } from '@/utils/date';
 
 import { ApiError, NetworkError } from './api';
 import { getDatabaseOwner } from './db';
+import { isViaTeduhOn, loginViaTeduh, turnOffViaTeduh, type ViaTeduh } from './federationService';
 import { partnerRequest } from './partnerRequest';
 import { getSetting, setSetting } from './settingsService';
 import { toNights, type Night } from './sleepInsight';
@@ -58,8 +59,20 @@ export async function linkTidurku(email: string, password: string, now: Date = n
   await saveLink({ token: result.accessToken, email: address, expiresAt: now.getTime() + result.expiresIn * 1000 });
 }
 
+/**
+ * Logs in with the Teduh account instead of a password (shared account). When the other app already has an
+ * account with this email it asks for that account's password once: pass it in `password`.
+ */
+export async function linkTidurkuViaTeduh(password?: string, now: Date = new Date()): Promise<ViaTeduh> {
+  const result = await loginViaTeduh('tidurku', password, now);
+  if (result.status === 'ok') await saveLink(result.link);
+  return result;
+}
+
 /** Forgets the link and the sleep data kept on this phone. */
 export async function unlinkTidurku(): Promise<void> {
+  // Otherwise the automatic login would simply link it again at the next visit.
+  await turnOffViaTeduh('tidurku');
   await SecureStore.deleteItemAsync(storeKey(getDatabaseOwner()));
   await setSetting(CACHE_KEY, null);
 }
@@ -75,7 +88,12 @@ export async function getTidurkuLink(now: Date = new Date()): Promise<{ email: s
 
 /** Fetches fresh sleep data when it can, and otherwise returns what was fetched before. */
 export async function loadSleep(now: Date = new Date()): Promise<SleepState> {
-  const link = await readLink();
+  let link = await readLink();
+  // No login yet, or it ran out: when the user turned it on, the Teduh account logs in by itself.
+  if ((!link || now.getTime() >= link.expiresAt) && (await isViaTeduhOn('tidurku'))) {
+    const via = await linkTidurkuViaTeduh(undefined, now);
+    if (via.status === 'ok') link = via.link;
+  }
   if (!link) return { status: 'unlinked' };
 
   const cache = await getSetting<Cache | null>(CACHE_KEY, null);

@@ -6,7 +6,7 @@ import { config as baseConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
 
 /** Starts the real app on a random port with an empty in-memory database. */
-export async function startServer(overrides = {}, { assistant } = {}) {
+export async function startServer(overrides = {}, { assistant, federation } = {}) {
   const config = {
     ...baseConfig,
     jwtSecret: 'test-secret',
@@ -23,7 +23,16 @@ export async function startServer(overrides = {}, { assistant } = {}) {
   };
   const db = openDb(':memory:');
   await ensureAdmin(db, config);
-  const server = createApp({ db, config, ...(assistant ? { assistant } : {}) }).listen(0);
+  // Emails are collected here instead of being sent or printed.
+  const mails = [];
+  const mailer = { send: async (mail) => void mails.push(mail) };
+  const server = createApp({
+    db,
+    config,
+    mailer,
+    ...(assistant ? { assistant } : {}),
+    ...(federation ? { federation } : {}),
+  }).listen(0);
   const base = `http://127.0.0.1:${server.address().port}/api`;
 
   async function call(method, path, { token, key, body } = {}) {
@@ -56,5 +65,5 @@ export async function startServer(overrides = {}, { assistant } = {}) {
     return res.body.token;
   }
 
-  return { call, db, newUser, adminToken, close: () => server.close() };
+  return { call, base, db, mails, newUser, adminToken, close: () => server.close() };
 }

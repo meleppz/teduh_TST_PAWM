@@ -37,8 +37,9 @@ export async function partnerRequest<T>(
   }
 
   if (!response.ok) {
-    const error = payload as { code?: string } | null;
-    throw new ApiError(response.status, error?.code ?? 'UNKNOWN', `${name} menjawab ${response.status}.`);
+    // Some services answer { code }, the shared-account contract answers { error: { code } }.
+    const body = payload as { code?: string; error?: { code?: string } } | null;
+    throw new ApiError(response.status, body?.error?.code ?? body?.code ?? 'UNKNOWN', `${name} menjawab ${response.status}.`);
   }
   if (payload === null) throw new ApiError(response.status, 'UNKNOWN', `Balasan ${name} tidak terbaca.`);
   return payload as T;

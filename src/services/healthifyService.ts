@@ -4,6 +4,7 @@ import { HEALTHIFY_URL } from '@/config';
 
 import { ApiError, NetworkError } from './api';
 import { getDatabaseOwner } from './db';
+import { isViaTeduhOn, loginViaTeduh, turnOffViaTeduh, type ViaTeduh } from './federationService';
 import { partnerRequest } from './partnerRequest';
 import type { MedicineCategory } from './medicineNotes';
 import { getSetting, setSetting } from './settingsService';
@@ -86,8 +87,20 @@ export async function linkHealthify(email: string, password: string, now: Date =
   await saveLink({ token: result.access_token, email: address, expiresAt: now.getTime() + TOKEN_MS });
 }
 
+/**
+ * Logs in with the Teduh account instead of a password (shared account). When the other app already has an
+ * account with this email it asks for that account's password once: pass it in `password`.
+ */
+export async function linkHealthifyViaTeduh(password?: string, now: Date = new Date()): Promise<ViaTeduh> {
+  const result = await loginViaTeduh('healthify', password, now);
+  if (result.status === 'ok') await saveLink(result.link);
+  return result;
+}
+
 /** Forgets the link and the medicine list kept on this phone. */
 export async function unlinkHealthify(): Promise<void> {
+  // Otherwise the automatic login would simply link it again at the next visit.
+  await turnOffViaTeduh('healthify');
   await SecureStore.deleteItemAsync(storeKey(getDatabaseOwner()));
   await setSetting(CACHE_KEY, null);
 }
@@ -122,7 +135,12 @@ const fromCache = (medicine: Medicine): Medicine => ({
 
 /** Fetches a fresh medicine list when it can, and otherwise returns what was fetched before. */
 export async function loadMedicines(now: Date = new Date()): Promise<MedicineState> {
-  const link = await readLink();
+  let link = await readLink();
+  // No login yet, or it ran out: when the user turned it on, the Teduh account logs in by itself.
+  if ((!link || now.getTime() >= link.expiresAt) && (await isViaTeduhOn('healthify'))) {
+    const via = await linkHealthifyViaTeduh(undefined, now);
+    if (via.status === 'ok') link = via.link;
+  }
   if (!link) return { status: 'unlinked' };
 
   const cache = await getSetting<Cache | null>(CACHE_KEY, null);

@@ -50,6 +50,10 @@ Teks cerita tidak disimpan di database dan tidak masuk log (`store: false` dikir
 
 `GET /weather?city=bandung` meneruskan jumlah hari hujan dan lembap dari `GET /public/risk` milik Healthify. Isi `HEALTHIFY_API_KEY` di `.env` (key diberikan oleh kelompok Healthify), lalu `docker compose up -d --build`. Tanpa key, endpoint menjawab 503 dan aplikasi menyembunyikan kartunya. Yang dikirim ke Healthify hanya koordinat kota; skor risiko kesehatan mereka tidak diteruskan.
 
+## API kelompok lain: TidurKu (tidur kota)
+
+`GET /sleep-city?city=bandung` meneruskan rata-rata skor tidur satu kota dari `GET /public/aggregate/score` milik TidurKu (kelompok nomtan). Isi `TIDURKU_API_KEY` dan `TIDURKU_URL` (`https://nomtan.stei.fun/api`) di `.env`, lalu `docker compose up -d --build core-service`. Tanpa key, endpoint menjawab 503. TidurKu menahan angka sampai datanya cukup anonim; selama itu jawabannya 404 dan aplikasi menyembunyikan kartunya. Yang dikirim ke TidurKu hanya nama kota.
+
 ### Bounded context di kode
 
 | Konteks | Berkas | Isi |
@@ -82,6 +86,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET /coping/recommendations?emotion=` | JWT | Teknik diurutkan menurut efektivitas bagi pengguna |
 | `POST /coping/assist` | JWT | Cerita singkat, dapat saran satu teknik (memakai Gemini) |
 | `GET /weather?city=` | Publik | Prakiraan hari hujan dan lembap (dari Healthify) |
+| `GET /sleep-city?city=` | Publik | Rata-rata skor tidur kota (dari TidurKu); 404 selama datanya belum cukup |
 | `GET /consent-groups` | JWT | Kelompok yang bisa diberi izin (punya API key aktif) |
 | `GET /consents`, `PUT/DELETE /consents/{group}` | JWT | Beri atau cabut izin kelompok membaca ringkasan |
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |

@@ -34,6 +34,16 @@ export type Forecast = {
   source: string;
 };
 
+/** Average sleep score of one city, from TidurKu. Only exists once they have enough people. */
+export type CitySleep = {
+  city: string;
+  name: string;
+  date: string;
+  averageScore: number;
+  sampleSize: number;
+  source: string;
+};
+
 /** A check-in as the server stores it. */
 export type ServerMoodEntry = {
   id: number;
@@ -158,6 +168,9 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
 
     /** No login: the answer is the same for everyone in that city. */
     weather: (city: string) => request<Forecast>(`/weather?city=${encodeURIComponent(city)}`),
+
+    /** No login either. 404 until TidurKu has enough data for that city. */
+    citySleep: (city: string) => request<CitySleep>(`/sleep-city?city=${encodeURIComponent(city)}`),
 
     me: (token: string) => request<AuthUser>('/me', { token }),
 

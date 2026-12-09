@@ -73,7 +73,7 @@ function fill(db, config, userId, index, now) {
  * same). The first one also gives consent to every group that has an API key, so a group can try
  * the per-user summary right away. Returns one `{ email, id, status }` per account.
  */
-export async function seedTestData(db, config, { email, password, now = new Date() }) {
+export async function seedTestData(db, config, { email, password, city = 'bandung', now = new Date() }) {
   const passwordHash = await hashPassword(password);
   const first = email.toLowerCase();
 
@@ -96,6 +96,8 @@ export async function seedTestData(db, config, { email, password, now = new Date
         ).run(id, address, passwordHash, 'user', index === 0 ? NAME : `${NAME} ${index + 1}`, now.toISOString());
       }
       fill(db, config, id, index, now);
+      // All in one city, so the city statistics can be tried right away.
+      db.prepare('UPDATE users SET city = ? WHERE id = ?').run(city, id);
 
       if (index === 0) {
         // OR IGNORE: a consent that was revoked on purpose stays revoked.

@@ -161,6 +161,12 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
 
     me: (token: string) => request<AuthUser>('/me', { token }),
 
+    /** The city the user shares for anonymous city statistics. Null: not sharing. */
+    myCity: (token: string) => request<{ city: string | null }>('/me/city', { token }),
+
+    setMyCity: (token: string, city: string | null) =>
+      request<{ city: string | null }>('/me/city', { method: 'PUT', token, body: { city } }),
+
     deleteAccount: (token: string) => request<void>('/me', { method: 'DELETE', token }),
 
     // The calls below only run when the user turned on "Cadangkan ke server".

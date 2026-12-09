@@ -23,7 +23,7 @@ export default function PrivacyScreen() {
         <InfoCard
           tone="blue"
           title="Tersimpan di ponselmu"
-          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Tidak ada yang dikirim ke server Teduh kecuali kamu menyalakan “Cadangkan ke server” di Profil. Jurnal tidak pernah dikirim. Kalau kamu menautkan TidurKu, ponsel ini mengambil data tidurmu langsung dari layanan mereka."
+          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Tidak ada yang dikirim ke server Teduh kecuali kamu menyalakan “Cadangkan ke server” di Profil. Jurnal tidak pernah dikirim. Kalau kamu menautkan TidurKu, ponsel ini mengambil data tidurmu langsung dari layanan mereka. Begitu juga daftar obat kalau kamu menautkan Healthify. Kalau kamu memilih kota untuk cuaca, hanya nama kota itu yang dikirim ke server Teduh."
         />
         <InfoCard
           tone="yellow"

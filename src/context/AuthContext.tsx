@@ -13,6 +13,7 @@ import {
   setGuest,
 } from '@/services/authStorage';
 import { claimGuestData, deleteOwnerDatabase, switchDatabaseOwner } from '@/services/db';
+import { forgetHealthifyToken } from '@/services/healthifyService';
 import { cancelAllReminders, syncReminders } from '@/services/reminderService';
 import { requestSync, setSyncToken } from '@/services/syncService';
 import { forgetTidurkuToken } from '@/services/tidurkuService';
@@ -189,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await cancelAllReminders();
     try {
       await forgetTidurkuToken(userId);
+      await forgetHealthifyToken(userId);
       await deleteOwnerDatabase(userId);
     } catch (error) {
       console.warn('Data akun di ponsel belum bisa dihapus', error);

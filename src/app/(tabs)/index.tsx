@@ -9,6 +9,7 @@ import { Mascot, type MascotName } from '@/components/Mascot';
 import { MoodCloud } from '@/components/MoodCloud';
 import { SleepDuration } from '@/components/SleepDuration';
 import { useTabSpace } from '@/components/TabBar';
+import { WeatherCard } from '@/components/WeatherCard';
 import { Card } from '@/components/ui/Card';
 import { Hero, layout } from '@/components/ui/parts';
 import { Screen, skyForMood } from '@/components/ui/Screen';
@@ -108,6 +109,8 @@ export default function BerandaScreen() {
         </View>
 
         <TechniqueCard data={data} />
+
+        <WeatherCard hideWhenUnavailable />
 
         {data.insight?.status === 'ready' && data.insight.cards[0] ? (
           <InfoCard

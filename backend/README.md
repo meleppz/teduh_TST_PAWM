@@ -46,6 +46,10 @@ Teks cerita tidak disimpan di database dan tidak masuk log (`store: false` dikir
 
 **Stack:** Node.js 22, Express 5, SQLite bawaan Node (`node:sqlite`, tanpa modul native), `zod` untuk validasi, `jsonwebtoken` dan `bcryptjs` untuk autentikasi, `helmet`, `express-rate-limit`, Swagger UI.
 
+## API kelompok lain: Healthify (cuaca)
+
+`GET /weather?city=bandung` meneruskan jumlah hari hujan dan lembap dari `GET /public/risk` milik Healthify. Isi `HEALTHIFY_API_KEY` di `.env` (key diberikan oleh kelompok Healthify), lalu `docker compose up -d --build`. Tanpa key, endpoint menjawab 503 dan aplikasi menyembunyikan kartunya. Yang dikirim ke Healthify hanya koordinat kota; skor risiko kesehatan mereka tidak diteruskan.
+
 ### Bounded context di kode
 
 | Konteks | Berkas | Isi |
@@ -77,6 +81,7 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `POST /coping/sessions` | JWT | Catat sesi (yang dibatalkan tidak dihitung) |
 | `GET /coping/recommendations?emotion=` | JWT | Teknik diurutkan menurut efektivitas bagi pengguna |
 | `POST /coping/assist` | JWT | Cerita singkat, dapat saran satu teknik (memakai Gemini) |
+| `GET /weather?city=` | Publik | Prakiraan hari hujan dan lembap (dari Healthify) |
 | `GET /consent-groups` | JWT | Kelompok yang bisa diberi izin (punya API key aktif) |
 | `GET /consents`, `PUT/DELETE /consents/{group}` | JWT | Beri atau cabut izin kelompok membaca ringkasan |
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |
@@ -196,7 +201,7 @@ Isi tabel ini bersama kelompok yang memakai API Teduh, dan salin ke README merek
 ```text
 backend/
   src/                 kode: app.js, db.js, auth.js, routes/, utils/
-  test/                53 tes (api, assist, migration, testData)
+  test/                57 tes (api, assist, migration, testData, weather)
   openapi.yaml         kontrak API
   Dockerfile  docker-compose.yml  nginx/default.conf
   scripts/backup.sh    backup database

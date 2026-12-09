@@ -24,6 +24,16 @@ export type AssistResponse =
       reason: string;
     };
 
+/** Weather of the coming days for one city. */
+export type Forecast = {
+  city: string;
+  name: string;
+  days: number;
+  rainyDays: number;
+  humidDays: number;
+  source: string;
+};
+
 /** A check-in as the server stores it. */
 export type ServerMoodEntry = {
   id: number;
@@ -145,6 +155,9 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
 
     register: (email: string, password: string, displayName: string) =>
       request<AuthResponse>('/auth/register', { method: 'POST', body: { email, password, displayName } }),
+
+    /** No login: the answer is the same for everyone in that city. */
+    weather: (city: string) => request<Forecast>(`/weather?city=${encodeURIComponent(city)}`),
 
     me: (token: string) => request<AuthUser>('/me', { token }),
 

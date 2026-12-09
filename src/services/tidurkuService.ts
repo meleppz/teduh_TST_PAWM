@@ -5,6 +5,7 @@ import { addDays, localDay } from '@/utils/date';
 
 import { ApiError, NetworkError } from './api';
 import { getDatabaseOwner } from './db';
+import { partnerRequest } from './partnerRequest';
 import { getSetting, setSetting } from './settingsService';
 import { toNights, type Night } from './sleepInsight';
 
@@ -17,7 +18,6 @@ import { toNights, type Night } from './sleepInsight';
  * so the last sleep data stays on the phone and is shown until the user signs in again.
  */
 
-const TIMEOUT_MS = 10_000;
 /** How far back sleep is compared with mood. */
 export const SLEEP_DAYS = 60;
 const CACHE_KEY = 'tidurku.cache';
@@ -46,40 +46,8 @@ async function readLink(): Promise<Link | null> {
 
 const saveLink = (link: Link) => SecureStore.setItemAsync(storeKey(getDatabaseOwner()), JSON.stringify(link));
 
-async function request<T>(path: string, options: { token?: string; body?: unknown } = {}): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let response: Response;
-  let payload: unknown = null;
-  try {
-    response = await fetch(TIDURKU_URL + path, {
-      method: options.body === undefined ? 'GET' : 'POST',
-      headers: {
-        Accept: 'application/json',
-        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-      },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: controller.signal,
-    });
-    try {
-      payload = await response.json();
-    } catch {
-      // An error page that is not JSON is handled below.
-    }
-  } catch {
-    throw new NetworkError('OFFLINE', 'TidurKu tidak bisa dihubungi.');
-  } finally {
-    clearTimeout(timer);
-  }
-
-  if (!response.ok) {
-    const error = payload as { code?: string; detail?: unknown } | null;
-    throw new ApiError(response.status, error?.code ?? 'UNKNOWN', `TidurKu menjawab ${response.status}.`);
-  }
-  if (payload === null) throw new ApiError(response.status, 'UNKNOWN', 'Balasan TidurKu tidak terbaca.');
-  return payload as T;
-}
+const request = <T,>(path: string, options?: { token?: string; body?: unknown }) =>
+  partnerRequest<T>('TidurKu', TIDURKU_URL + path, options);
 
 /** Signs in to TidurKu. The password is only sent to TidurKu and is not kept. */
 export async function linkTidurku(email: string, password: string, now: Date = new Date()): Promise<void> {

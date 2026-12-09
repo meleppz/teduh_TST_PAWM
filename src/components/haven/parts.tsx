@@ -1,10 +1,12 @@
 import { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { Art, Palette, Ramp } from '@/constants/theme';
+
 /** The drawing of Haven, cut into parts so each can move on its own. Artboard: 208 × 217. */
 export const ART = { width: 208, height: 217 };
 
 const INK = '#2E3337';
-const NAVY = '#0A487A';
+const NAVY = Palette.text;
 
 const BODY =
   'M189.269 149.588C196.276 189.013 151.731 205.613 105.185 199.906C-6.9909 206.131 12.5288 144.4 24.0403 125.206C30.9398 113.702 45.5891 104.055 58.1371 105.494C60.139 85.7812 87.667 78 109.689 78C131.711 78 171.658 88.8938 165.245 129.356C178.258 130.394 186.78 135.581 189.269 149.588Z';
@@ -15,14 +17,14 @@ const line = (d: string, color = INK, width = 2.4) => (
 
 export const Sprout = (
   <>
-    <Circle cx={115} cy={53} r={11} fill="#F55651" />
+    <Circle cx={115} cy={53} r={11} fill={Art.berry} />
     <Path
       d="M106.179 68.3077V78.1538L111.304 80V68.3077C130.339 83.0769 152.804 79.1154 175.5 62.5C141.089 59.4231 124.482 50.1923 111.304 62.5C111.676 53.1797 111.554 46.8077 103.5 42.5C82.2679 33.8846 74.125 45.8462 48.5 36C61.5 51 83.4821 70.7692 106.179 68.3077Z"
-      fill="#F7C851"
+      fill={Ramp.secondary[400]}
     />
     <Path
       d="M175.5 62.5C141.089 59.4231 124.482 50.1923 111.304 62.5C109.759 66.15 108.545 67.65 106.179 70V78.15L111.304 80V68.3C130.339 83.08 152.804 79.12 175.5 62.5Z"
-      fill="#F0BC39"
+      fill={Ramp.secondary[500]}
     />
   </>
 );
@@ -45,10 +47,10 @@ export function Body({ id }: { id: string }) {
   return (
     <>
       <Defs>
-        {gradient('a', [42.5, 66, 206, 220], '#fff', 0, '#51ACF7', 0.6)}
-        {gradient('b', [59.5, 118, 194, 121], '#71BDFB', 0.5, '#fff', 0.6)}
-        {gradient('c', [112, 191, 194, 42], '#71BDFB', 0.5, '#fff', 0.6)}
-        {gradient('d', [217, -1, 61, 206], '#FBD471', 0.6, '#fff', 0)}
+        {gradient('a', [42.5, 66, 206, 220], '#fff', 0, Ramp.primary[400], 0.6)}
+        {gradient('b', [59.5, 118, 194, 121], Ramp.primary[300], 0.5, '#fff', 0.6)}
+        {gradient('c', [112, 191, 194, 42], Ramp.primary[300], 0.5, '#fff', 0.6)}
+        {gradient('d', [217, -1, 61, 206], Ramp.secondary[300], 0.6, '#fff', 0)}
       </Defs>
       <Path d={BODY} fill="#fff" />
       {['a', 'b', 'c', 'd'].map((key) => (
@@ -140,7 +142,7 @@ export const ARMS = {
     right: (
       <>
         {arm('M150 160C176 154 188 136 186 112', 186, 112, 24)}
-        {line('M198 100C202 106 203 112 201 119M171 98C173 94 176 91 180 89', '#71BDFB', 2.4)}
+        {line('M198 100C202 106 203 112 201 119M171 98C173 94 176 91 180 89', Ramp.primary[300], 2.4)}
       </>
     ),
     shoulders: [
@@ -199,21 +201,21 @@ const star = (x: number, y: number, r: number, color: string) => (
   />
 );
 
-const zed = (x: number, y: number, s: number) => line(`M${x} ${y}h${s}l${-s} ${s}h${s}`, '#1A7FD1', 3);
+const zed = (x: number, y: number, s: number) => line(`M${x} ${y}h${s}l${-s} ${s}h${s}`, Ramp.primary[700], 3);
 
 /** Things around Haven or in its hands. */
 export const PROPS = {
   stars: (
     <>
-      {star(30, 66, 10, '#F7C851')}
-      {star(184, 70, 10, '#F7C851')}
-      {star(38, 96, 5, '#51ACF7')}
+      {star(30, 66, 10, Ramp.secondary[400])}
+      {star(184, 70, 10, Ramp.secondary[400])}
+      {star(38, 96, 5, Ramp.primary[400])}
     </>
   ),
   moreStars: (
     <>
-      {star(192, 38, 7, '#51ACF7')}
-      {star(150, 24, 6, '#F0BC39')}
+      {star(192, 38, 7, Ramp.primary[400])}
+      {star(150, 24, 6, Ramp.secondary[500])}
     </>
   ),
   zzz: (
@@ -224,35 +226,35 @@ export const PROPS = {
   ),
   thinking: line(
     'M44 44C36 52 36 66 44 74M178 40C190 48 192 66 182 78M30 36C18 50 18 70 30 82',
-    '#71BDFB',
+    Ramp.primary[300],
     3,
   ),
   lock: (
     <G transform="translate(0 8)">
-      {line('M101 166v-7a10 10 0 0 1 20 0v7', '#E4AF27', 5)}
-      <Rect x={93} y={164} width={36} height={30} rx={9} fill="#FBD471" />
-      <Circle cx={111} cy={177} r={4.5} fill="#7A5A0A" />
-      {line('M111 178v8', '#7A5A0A', 3.5)}
+      {line('M101 166v-7a10 10 0 0 1 20 0v7', Ramp.secondary[600], 5)}
+      <Rect x={93} y={164} width={36} height={30} rx={9} fill={Ramp.secondary[300]} />
+      <Circle cx={111} cy={177} r={4.5} fill={Ramp.secondary[900]} />
+      {line('M111 178v8', Ramp.secondary[900], 3.5)}
     </G>
   ),
   bell: (
     <G transform="translate(0 10)">
-      <Path d="M91 188c8-6 6-14 8-22 2-9 7-13 12-13s10 4 12 13c2 8 0 16 8 22z" fill="#FBD471" />
-      <Circle cx={111} cy={152} r={4} fill="#E4AF27" />
-      <Path d="M104 192a7 6 0 0 0 14 0z" fill="#E4AF27" />
-      {line('M78 160c-3 5-4 10-3 16M144 160c3 5 4 10 3 16', '#71BDFB', 2.6)}
+      <Path d="M91 188c8-6 6-14 8-22 2-9 7-13 12-13s10 4 12 13c2 8 0 16 8 22z" fill={Ramp.secondary[300]} />
+      <Circle cx={111} cy={152} r={4} fill={Ramp.secondary[600]} />
+      <Path d="M104 192a7 6 0 0 0 14 0z" fill={Ramp.secondary[600]} />
+      {line('M78 160c-3 5-4 10-3 16M144 160c3 5 4 10 3 16', Ramp.primary[300], 2.6)}
     </G>
   ),
   book: (
     <>
-      <Rect x={84} y={164} width={54} height={34} rx={6} fill="#FFFCF5" stroke="#1A7FD1" strokeWidth={3} />
-      {line('M111 167v28', '#1A7FD1', 2.4)}
-      {line('M91 175h13M91 183h13M118 175h12', '#98D0FE', 2.6)}
+      <Rect x={84} y={164} width={54} height={34} rx={6} fill="#FFFCF5" stroke={Ramp.primary[700]} strokeWidth={3} />
+      {line('M111 167v28', Ramp.primary[700], 2.4)}
+      {line('M91 175h13M91 183h13M118 175h12', Ramp.primary[200], 2.6)}
     </>
   ),
   pencil: (
     <G transform="rotate(38 138 172)">
-      <Rect x={134} y={150} width={8} height={30} rx={3} fill="#F7C851" />
+      <Rect x={134} y={150} width={8} height={30} rx={3} fill={Ramp.secondary[400]} />
       <Path d="M134 180h8l-4 9z" fill={INK} />
     </G>
   ),

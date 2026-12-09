@@ -15,6 +15,7 @@ import Animated, {
 import { Haven, POSES, type PoseName } from '@/components/haven/Haven';
 import { ART } from '@/components/haven/parts';
 import { Motion } from '@/constants/motion';
+import { themeName } from '@/constants/theme';
 
 /** The expressions drawn in Figma, shown as whole pictures. Sizes are the original artboards. */
 const DRAWINGS = {
@@ -23,6 +24,15 @@ const DRAWINGS = {
   sad: { source: require('@/assets/mascot/sad.svg'), width: 208, height: 217 },
   confused: { source: require('@/assets/mascot/confused.svg'), width: 208, height: 217 },
   angry: { source: require('@/assets/mascot/angry.svg'), width: 176, height: 165 },
+} as const;
+
+/** The same drawings in the colours of the Laut theme. */
+const LAUT_DRAWINGS = {
+  shining: require('@/assets/mascot/laut/shining.svg'),
+  hug: require('@/assets/mascot/laut/hug.svg'),
+  sad: require('@/assets/mascot/laut/sad.svg'),
+  confused: require('@/assets/mascot/laut/confused.svg'),
+  angry: require('@/assets/mascot/laut/angry.svg'),
 } as const;
 
 export type MascotName = keyof typeof DRAWINGS | PoseName;
@@ -87,7 +97,12 @@ export function Mascot({ name, width = 120, pop, react, busy, style }: Props) {
       {isPose(name) ? (
         <Haven pose={name} width={width} idle={width >= 100 || !!busy} busy={busy} />
       ) : (
-        <Image source={DRAWINGS[name].source} style={{ width, height }} contentFit="contain" accessible={false} />
+        <Image
+          source={themeName === 'laut' ? LAUT_DRAWINGS[name] : DRAWINGS[name].source}
+          style={{ width, height }}
+          contentFit="contain"
+          accessible={false}
+        />
       )}
     </Animated.View>
   );

@@ -30,6 +30,9 @@ export const config = {
   /** AI suggestions one user may ask for, to protect the free quota. */
   aiPerMinute: Number(process.env.AI_PER_MINUTE ?? 5),
   aiPerDay: Number(process.env.AI_PER_DAY ?? 30),
+  /** Healthify (another group), used only by GET /weather. Without a key there is no weather. */
+  healthifyUrl: (process.env.HEALTHIFY_URL || 'https://healthify.stei.site/api').replace(/\/+$/, ''),
+  healthifyApiKey: process.env.HEALTHIFY_API_KEY ?? '',
   /** The aggregate index is hidden for groups smaller than this (FR-18). */
   minAggregateGroup: 5,
 };

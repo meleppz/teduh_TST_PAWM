@@ -9,7 +9,15 @@ export type AuthUser = {
   email: string;
   displayName: string;
   role: 'user' | 'admin';
+  /** Missing in a profile saved before email verification existed: that reads as "unknown". */
+  emailVerified?: boolean;
+  /** False for an account born through the shared login that has not set a password yet. */
+  hasPassword?: boolean;
 };
+
+/** The other apps this account may log in to by itself (shared account). */
+export type FederationApp = 'healthify' | 'tidurku';
+export type FederationState = { apps: { app: FederationApp; enabled: boolean; connectedHere: boolean }[] };
 
 export type AuthResponse = { token: string; user: AuthUser };
 
@@ -181,6 +189,27 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
       request<{ city: string | null }>('/me/city', { method: 'PUT', token, body: { city } }),
 
     deleteAccount: (token: string) => request<void>('/me', { method: 'DELETE', token }),
+
+    /** Asks for the email verification link again. Always answers 202, so it reveals nothing. */
+    requestEmailVerification: (token: string) =>
+      request<{ message: string }>('/auth/email/verify/request', { method: 'POST', token }),
+
+    /** Shared account: which apps the user agreed to be logged in to automatically. */
+    federation: (token: string) => request<FederationState>('/me/federation', { token }),
+
+    setFederation: (token: string, app: FederationApp, enabled: boolean) =>
+      request<{ app: FederationApp; enabled: boolean }>(`/me/federation/${app}`, {
+        method: enabled ? 'PUT' : 'DELETE',
+        token,
+      }),
+
+    /** A two-minute proof of who the user is, for that app only. 403 NOT_LINKED until the user agreed. */
+    federationToken: (token: string, audience: FederationApp) =>
+      request<{ token: string; expiresIn: number }>('/auth/federation-token', {
+        method: 'POST',
+        token,
+        body: { audience },
+      }),
 
     // The calls below only run when the user turned on "Cadangkan ke server".
 

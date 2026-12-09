@@ -36,6 +36,21 @@ export const config = {
   /** TidurKu (another group), used only by GET /sleep-city. Without a key there is no city sleep score. */
   tidurkuUrl: (process.env.TIDURKU_URL || 'https://nomtan.stei.fun/api').replace(/\/+$/, ''),
   tidurkuApiKey: process.env.TIDURKU_API_KEY ?? '',
+  /** Public address of this service, used in the link of the verification email. */
+  publicUrl: (process.env.PUBLIC_URL || 'https://teduh.stei.site').replace(/\/+$/, ''),
+  /** Email: with RESEND_API_KEY verification emails are sent; without it they are only logged (not in production). */
+  resendApiKey: process.env.RESEND_API_KEY ?? '',
+  mailFrom: process.env.MAIL_FROM || 'Teduh <onboarding@resend.dev>',
+  /**
+   * Shared account (federation). The signing key comes from FEDERATION_PRIVATE_KEY (PEM), else from a file
+   * that is created next to the database on first start in production; otherwise it is a throwaway key.
+   */
+  federationPrivateKey: process.env.FEDERATION_PRIVATE_KEY ?? '',
+  federationKeyPath:
+    process.env.FEDERATION_KEY_PATH ||
+    (isProduction ? `${(process.env.DB_PATH ?? './data/teduh.db').replace(/[\\/][^\\/]*$/, '')}/federation-key.pem` : ''),
+  /** Calls per minute for POST /auth/federated, per IP address and per subject. */
+  federationPerMinute: Number(process.env.FEDERATION_PER_MINUTE ?? 10),
   /** The aggregate index is hidden for groups smaller than this (FR-18). */
   minAggregateGroup: 5,
 };

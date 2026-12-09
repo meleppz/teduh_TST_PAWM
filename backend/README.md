@@ -95,6 +95,13 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET /partner/wellbeing-index?city=bandung` | `X-API-Key` | Indeks satu kota (hanya pengguna yang memilih berbagi kota, batas 5 pengguna yang sama) |
 | `GET /partner/wellbeing-index/cities` | `X-API-Key` | Semua kota yang sudah punya minimal 5 pengguna (kota yang lebih kecil tidak ditampilkan) |
 | `GET/PUT /me/city` | JWT | Ikut (id kota) atau berhenti (`null`) dari statistik kota; bawaannya tidak berbagi |
+| `GET /.well-known/jwks.json` | – | Kunci publik penerbit token jaminan (Ed25519) |
+| `POST /auth/federation-token` | JWT | Token jaminan 120 detik untuk Healthify atau TidurKu (hanya bila sudah ditautkan) |
+| `POST /auth/federated` | token jaminan | Tukar token dari Healthify atau TidurKu dengan login Teduh |
+| `GET /me/federation`, `PUT/DELETE /me/federation/{app}` | JWT | Tautkan atau batalkan aplikasi yang boleh dimasuki otomatis |
+| `DELETE /auth/federation/link` | JWT | Putuskan tautan identitas |
+| `POST /me/password` | JWT | Kata sandi pertama untuk akun yang lahir lewat login bersama |
+| `POST /auth/email/verify/request`, `POST /auth/email/verify` | JWT / token | Kirim ulang email verifikasi; verifikasi dengan token dari tautan |
 
 ### Kode status
 
@@ -205,6 +212,17 @@ Pantau beban dengan `docker stats` dan `free -h`.
 - Pengguna tak dikenal dan pengguna tanpa izin mendapat respons 403 yang sama, sehingga id pengguna tidak bisa ditebak.
 - Indeks agregat tidak tampil untuk kurang dari 5 pengguna, dan tiap pengguna dihitung sekali.
 - Menghapus akun menghapus seluruh data pengguna itu di semua tabel.
+
+## Akun bersama (login sekali untuk tiga aplikasi)
+
+Teduh, Healthify, dan TidurKu saling menerbitkan dan saling memeriksa token jaminan, sesuai dokumen kesepakatan bersama.
+
+- Token: JWT EdDSA (Ed25519), `iss`/`aud` salah satu dari `teduh`, `healthify`, `tidurku`, berlaku 120 detik, `jti` hanya sekali pakai. Isinya hanya `sub`, `email`, `email_verified`, dan `name`.
+- Kunci privat dibuat otomatis di folder data (`federation-key.pem`) saat pertama jalan di produksi, atau diisi lewat `FEDERATION_PRIVATE_KEY`. Hanya kunci publik yang disajikan di `/.well-known/jwks.json`.
+- Teduh mengambil JWKS Healthify dan TidurKu dari `HEALTHIFY_URL` dan `TIDURKU_URL` (disimpan 10 menit).
+- Akun lama disambungkan otomatis hanya bila email terverifikasi di kedua sisi; selain itu diminta kata sandi akun Teduh sekali. Akun yang lahir lewat login bersama tidak punya kata sandi dan emailnya belum terverifikasi. Pendaftaran biasa dengan email yang sama menggantikannya.
+- Verifikasi email: tautan 24 jam, sekali pakai, hanya hash token yang disimpan, maksimal 3 pengiriman per jam. Tanpa `RESEND_API_KEY` tautan hanya dicetak di log (tidak di produksi).
+- Belum ada: memberi tahu aplikasi lain saat akun dihapus di Teduh.
 
 ## Kesepakatan integrasi dengan kelompok lain
 

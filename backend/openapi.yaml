@@ -27,6 +27,10 @@ tags:
     description: Registrasi dan login. Token JWT dari sini dipakai di tombol **Authorize**.
   - name: Akun
     description: Profil dan penghapusan akun beserta seluruh datanya.
+  - name: Akun bersama
+    description: >-
+      Login satu kali untuk Teduh, Healthify, dan TidurKu (token jaminan EdDSA berumur 120 detik, sekali pakai),
+      beserta verifikasi email yang menentukan boleh tidaknya akun lama disambungkan otomatis.
   - name: Check-in mood
     description: "Pencatatan mood harian: skor, energi, emosi, dan konteks."
   - name: WHO-5
@@ -252,6 +256,276 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: putMeCity
+  /.well-known/jwks.json:
+    get:
+      tags:
+        - Akun bersama
+      summary: Kunci publik penerbit token (JWKS)
+      description: Dipakai Healthify dan TidurKu untuk memeriksa tanda tangan token jaminan dari Teduh. Hanya berisi kunci publik.
+      security: []
+      responses:
+        "200":
+          description: Daftar kunci (Ed25519)
+          content:
+            application/json:
+              example:
+                keys:
+                  - kty: OKP
+                    crv: Ed25519
+                    x: 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo
+                    kid: 7f3c9e0a5b1d4e2f
+                    use: sig
+                    alg: EdDSA
+  /auth/federation-token:
+    post:
+      tags:
+        - Akun bersama
+      summary: Minta token jaminan untuk aplikasi lain
+      description: >-
+        Hanya untuk aplikasi yang sudah ditautkan pengguna lewat `PUT /me/federation/{app}`.
+        Token berlaku 120 detik dan hanya bisa dipakai sekali.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - audience
+              properties:
+                audience:
+                  type: string
+                  enum:
+                    - healthify
+                    - tidurku
+      responses:
+        "200":
+          description: Token jaminan
+          content:
+            application/json:
+              example:
+                token: eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6Ijdm...
+                expiresIn: 120
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`NOT_LINKED`: pengguna belum menautkan aplikasi tujuan."
+  /auth/federated:
+    post:
+      tags:
+        - Akun bersama
+      summary: Tukar token jaminan dari Healthify atau TidurKu dengan login Teduh
+      description: >-
+        Diperiksa: tanda tangan (kunci dari JWKS penerbit), `iss`, `aud` = `teduh`, masa berlaku (maksimal 120 detik),
+        dan pemakaian tunggal `jti`. Email belum ada: dibuatkan akun tanpa kata sandi dan email belum terverifikasi.
+        Email sudah ada: tersambung otomatis hanya bila email terverifikasi di kedua sisi; selain itu minta
+        kata sandi akun Teduh sekali (kirim ulang dengan token baru dan `password`).
+        Maksimal 10 permintaan per menit per IP dan per pengguna.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+                  description: Hanya saat diminta (`LINK_REQUIRES_PASSWORD`).
+      responses:
+        "200":
+          description: Login berhasil
+          content:
+            application/json:
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiIs...
+                expiresIn: 604800
+                user:
+                  id: 3f6c1b0e-5d2a-4c7e-9a51-0b8f2f4d9a11
+                  email: nara@contoh.id
+                  displayName: Nara
+                  role: user
+                  emailVerified: false
+                  hasPassword: false
+                created: true
+                linked: true
+        "400":
+          description: "`INVALID_REQUEST`: isi permintaan salah bentuk."
+        "401":
+          description: "`TOKEN_INVALID` (tanda tangan, alg, iss, aud, atau masa berlaku salah), `TOKEN_REPLAYED` (sudah dipakai), atau kata sandi salah."
+        "409":
+          description: "`LINK_REQUIRES_PASSWORD` (minta kata sandi sekali) atau `LINK_CONFLICT` (akun sudah tertaut ke pengguna lain dari aplikasi itu)."
+        "429":
+          description: "`RATE_LIMITED`"
+        "503":
+          description: "`ISSUER_UNAVAILABLE`: kunci penerbit belum bisa diambil."
+  /auth/federation/link:
+    delete:
+      tags:
+        - Akun bersama
+      summary: Putuskan tautan identitas
+      description: Tanpa `issuer`, semua tautan diputus. Akun Teduh tetap ada.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                issuer:
+                  type: string
+                  enum:
+                    - healthify
+                    - tidurku
+      responses:
+        "204":
+          description: Terputus
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/federation:
+    get:
+      tags:
+        - Akun bersama
+      summary: Aplikasi yang boleh dimasuki otomatis
+      description: "`enabled` = pengguna sudah menautkannya; `connectedHere` = tautan identitas dari aplikasi itu ke akun ini sudah ada."
+      responses:
+        "200":
+          description: Status per aplikasi
+          content:
+            application/json:
+              example:
+                apps:
+                  - app: healthify
+                    enabled: true
+                    connectedHere: false
+                  - app: tidurku
+                    enabled: false
+                    connectedHere: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/federation/{app}:
+    parameters:
+      - name: app
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+            - healthify
+            - tidurku
+    put:
+      tags:
+        - Akun bersama
+      summary: Tautkan aplikasi (persetujuan pengguna)
+      responses:
+        "200":
+          description: Aktif
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      tags:
+        - Akun bersama
+      summary: Batalkan penautan aplikasi
+      responses:
+        "200":
+          description: Nonaktif
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/password:
+    post:
+      tags:
+        - Akun bersama
+      summary: Atur kata sandi pertama untuk akun yang lahir lewat login bersama
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - newPassword
+              properties:
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        "204":
+          description: Tersimpan
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "`PASSWORD_ALREADY_SET`"
+  /auth/email/verify/request:
+    post:
+      tags:
+        - Akun bersama
+      summary: Kirim ulang email verifikasi
+      description: Maksimal 3 kali per jam per pengguna. Jawabannya selalu sama (202), apa pun keadaannya.
+      responses:
+        "202":
+          description: Diterima
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/email/verify:
+    get:
+      tags:
+        - Akun bersama
+      summary: Halaman dari tautan di email
+      description: Hanya menampilkan tombol. Token baru terpakai saat tombol menekan `POST /auth/email/verify`, sehingga pemindai email tidak menghabiskannya.
+      security: []
+      parameters:
+        - name: token
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Halaman HTML
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      tags:
+        - Akun bersama
+      summary: Verifikasi email dengan token dari tautan
+      description: Token berlaku 24 jam, sekali pakai, dan gugur bila email akun berubah.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: 64 karakter heksadesimal.
+      responses:
+        "200":
+          description: Terverifikasi
+          content:
+            application/json:
+              example:
+                verified: true
+        "400":
+          description: "`VERIFICATION_INVALID`: salah, sudah dipakai, atau kedaluwarsa."
   /mood-entries:
     post:
       tags:
@@ -1378,11 +1652,19 @@ components:
           enum:
             - user
             - admin
+        emailVerified:
+          type: boolean
+          description: Benar setelah pengguna membuka tautan di emailnya.
+        hasPassword:
+          type: boolean
+          description: Salah untuk akun yang lahir lewat login bersama dan belum mengatur kata sandi.
       example:
         id: 3f6c1b0e-5d2a-4c7e-9a51-0b8f2f4d9a11
         email: uji@teduh.example
         displayName: Akun Uji
         role: user
+        emailVerified: true
+        hasPassword: true
     AuthResponse:
       type: object
       properties:

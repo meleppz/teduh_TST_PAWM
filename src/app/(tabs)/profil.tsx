@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
+import { InfoCard } from '@/components/InfoCard';
 import { RowCard } from '@/components/RowCard';
 import { useTabSpace } from '@/components/TabBar';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +12,7 @@ import { CenterHero, layout } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
 import { Radius, THEMES, themeName, Tones, Type, type Tone } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { api } from '@/services/apiClient';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
 
 type Tile = { icon: IconName; tone: Tone; title: string; subtitle: string; href: Href };
@@ -27,7 +29,7 @@ const TILES: Tile[][] = [
 ];
 
 export default function ProfilScreen() {
-  const { status, user, displayName, signOut, leaveGuest } = useAuth();
+  const { status, user, token, displayName, signOut, leaveGuest, refreshUser } = useAuth();
   const signedIn = status === 'signedIn';
   const space = useTabSpace();
 
@@ -42,11 +44,23 @@ export default function ProfilScreen() {
       isSyncEnabled()
         .then((on) => active && setBackupOn(on))
         .catch(() => active && setBackupOn(false));
+      // The email may have been verified in the browser since the profile was saved.
+      void refreshUser();
       return () => {
         active = false;
       };
-    }, [signedIn]),
+    }, [signedIn, refreshUser]),
   );
+
+  const sendVerification = async () => {
+    if (!token) return;
+    try {
+      await api.requestEmailVerification(token);
+      Alert.alert('Cek emailmu', 'Tautan verifikasi dikirim ke emailmu kalau belum terverifikasi. Buka tautannya, lalu kembali ke sini.');
+    } catch {
+      Alert.alert('Belum berhasil', 'Tautan belum bisa dikirim. Periksa internetmu lalu coba lagi.');
+    }
+  };
 
   const changeBackup = async (on: boolean) => {
     setBackupBusy(true);
@@ -103,6 +117,16 @@ export default function ProfilScreen() {
           title={displayName || (signedIn ? 'Teman Teduh' : 'Tanpa akun')}
           body={signedIn ? (user?.email ?? '') : 'Datamu tersimpan di ponsel ini.'}
         />
+
+        {signedIn && user?.emailVerified === false ? (
+          <InfoCard
+            tone="yellow"
+            title="Emailmu belum terverifikasi"
+            body="Verifikasi memastikan email ini milikmu, dan dibutuhkan agar akunmu bisa tersambung otomatis ke Healthify dan TidurKu."
+            actionLabel="Kirim tautan"
+            onAction={() => void sendVerification()}
+          />
+        ) : null}
 
         {TILES.map((row) => (
           <View key={row[0].title} style={layout.bento}>

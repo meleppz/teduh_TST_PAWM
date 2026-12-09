@@ -6,14 +6,18 @@ import { Button } from '@/components/Button';
 import { InfoCard } from '@/components/InfoCard';
 import { RowCard } from '@/components/RowCard';
 import { StackHeader } from '@/components/ScreenHeader';
+import { TextField } from '@/components/TextField';
 import { Card } from '@/components/ui/Card';
 import { Hero, layout } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
 import { Palette, Type } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
-import { ApiError, NetworkError } from '@/services/api';
+import { ApiError, NetworkError, type FederationApp } from '@/services/api';
 import { api } from '@/services/apiClient';
+import { linkHealthifyViaTeduh } from '@/services/healthifyService';
+import { setViaTeduhFlag, turnOffViaTeduh, type ViaTeduh } from '@/services/federationService';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
+import { linkTidurkuViaTeduh } from '@/services/tidurkuService';
 import { CITIES, getCity } from '@/services/weatherService';
 
 type Group = { name: string; allowed: boolean };
@@ -29,7 +33,13 @@ type State =
       statCity: string | null;
       /** The city chosen for the weather card: the one the switch would share. */
       weatherCity: string | null;
+      /** The other apps this account is logged in to automatically (shared account). */
+      apps: { app: FederationApp; enabled: boolean }[];
     };
+
+const APP_NAMES: Record<FederationApp, string> = { healthify: 'Healthify', tidurku: 'TidurKu' };
+const viaTeduh = (app: FederationApp, password?: string): Promise<ViaTeduh> =>
+  app === 'healthify' ? linkHealthifyViaTeduh(password) : linkTidurkuViaTeduh(password);
 
 const cityName = (id: string) => CITIES.find((city) => city.id === id)?.name ?? id;
 
@@ -52,17 +62,25 @@ export default function ShareScreen() {
   const signedIn = status === 'signedIn';
   const [state, setState] = useState<State>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
+  /** The app whose own password is being asked for, once, to join an existing account. */
+  const [askPassword, setAskPassword] = useState<FederationApp | null>(null);
+  const [appPassword, setAppPassword] = useState('');
+  const [appMessage, setAppMessage] = useState('');
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [available, consents, backupOn, mine, weatherCity] = await Promise.all([
+      const [available, consents, backupOn, mine, weatherCity, shared] = await Promise.all([
         api.listConsentGroups(token),
         api.listConsents(token),
         isSyncEnabled(),
         api.myCity(token),
         getCity(),
+        // A server that does not have the shared account yet simply shows no switches.
+        api.federation(token).catch(() => ({ apps: [] })),
       ]);
+      // The server is the truth; the phone keeps a copy so the automatic login needs no extra call.
+      await Promise.all(shared.apps.map((item) => setViaTeduhFlag(item.app, item.enabled)));
       const allowed = new Set(consents.map((item) => item.group));
       // A group that lost its API key stays listed while it has consent, so it can be revoked.
       const names = new Set([...available.map((item) => item.group), ...allowed]);
@@ -72,6 +90,7 @@ export default function ShareScreen() {
         backupOn,
         statCity: mine.city,
         weatherCity,
+        apps: shared.apps.map((item) => ({ app: item.app, enabled: item.enabled })),
       });
     } catch (error) {
       setState({ status: 'error', message: explain(error) });
@@ -151,6 +170,78 @@ export default function ShareScreen() {
       { text: 'Batal', style: 'cancel' },
       { text: 'Ikut', onPress: () => void changeCity(ready.weatherCity, !ready.backupOn) },
     ]);
+  };
+
+  /** Tells the user how the automatic login went. A password is only asked for when it is needed. */
+  const report = (app: FederationApp, result: ViaTeduh) => {
+    const name = APP_NAMES[app];
+    if (result.status === 'ok') {
+      setAskPassword(null);
+      setAppPassword('');
+      setAppMessage('');
+      Alert.alert('Tersambung', `Kamu masuk ke ${name} dengan akun Teduh.`);
+    } else if (result.status === 'needsPassword') {
+      setAskPassword(app);
+      setAppMessage('');
+    } else if (result.status === 'wrongPassword') {
+      setAppMessage(`Kata sandi ${name} salah.`);
+    } else if (result.status === 'unavailable') {
+      Alert.alert(
+        'Belum bisa masuk otomatis',
+        `${name} belum bisa menerima masuk otomatis dari Teduh, atau belum menjawab. Pilihanmu tersimpan dan dicoba lagi saat kamu membuka ${name} di Teduh. Sementara itu kamu tetap bisa masuk dengan email dan kata sandi ${name}.`,
+      );
+    }
+  };
+
+  const changeApp = async (app: FederationApp, on: boolean) => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      await api.setFederation(token, app, on);
+      await setViaTeduhFlag(app, on);
+      if (on) report(app, await viaTeduh(app));
+      else {
+        await turnOffViaTeduh(app);
+        if (askPassword === app) setAskPassword(null);
+      }
+    } catch (error) {
+      Alert.alert('Belum berhasil', explain(error));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  };
+
+  const toggleApp = (app: FederationApp, enabled: boolean) => {
+    if (busy) return;
+    if (enabled) {
+      void changeApp(app, false);
+      return;
+    }
+    const name = APP_NAMES[app];
+    Alert.alert(
+      `Masuk ke ${name} otomatis?`,
+      `Teduh memberi ${name} bukti singkat bahwa kamu pemilik akun ini: emailmu dan namamu. Kata sandi tidak dikirim. Kalau ${name} sudah punya akun dengan emailmu, kamu diminta kata sandi ${name} sekali. Data mood dan jurnalmu tidak ikut.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Aktifkan', onPress: () => void changeApp(app, true) },
+      ],
+    );
+  };
+
+  const submitPassword = async () => {
+    if (!askPassword || busy) return;
+    if (!appPassword) {
+      setAppMessage('Isi kata sandi akunnya.');
+      return;
+    }
+    setBusy(true);
+    try {
+      report(askPassword, await viaTeduh(askPassword, appPassword));
+    } finally {
+      setAppPassword('');
+      setBusy(false);
+    }
   };
 
   const shareCode = () => {
@@ -239,6 +330,38 @@ export default function ShareScreen() {
                   checked={state.statCity !== null}
                   onPress={() => toggleCity(state)}
                 />
+                <Text style={layout.section}>Masuk otomatis</Text>
+                {state.apps.map((item) => (
+                  <RowCard
+                    key={item.app}
+                    icon="lock"
+                    tone="blueSoft"
+                    title={`Masuk ke ${APP_NAMES[item.app]} otomatis`}
+                    subtitle={
+                      item.enabled
+                        ? 'Aktif. Akun Teduh dipakai untuk masuk'
+                        : 'Mati. Masuk dengan email dan kata sandi di aplikasinya'
+                    }
+                    role="switch"
+                    checked={item.enabled}
+                    onPress={() => toggleApp(item.app, item.enabled)}
+                  />
+                ))}
+                {askPassword ? (
+                  <Card style={styles.codeCard}>
+                    <TextField
+                      label={`Kata sandi akun ${APP_NAMES[askPassword]}`}
+                      value={appPassword}
+                      onChangeText={setAppPassword}
+                      password
+                      autoCapitalize="none"
+                      autoComplete="off"
+                      error={appMessage || undefined}
+                      hint={`${APP_NAMES[askPassword]} sudah punya akun dengan emailmu. Cukup sekali; kata sandinya tidak disimpan.`}
+                    />
+                    <Button label={busy ? 'Menyambungkan…' : 'Sambungkan'} disabled={busy} onPress={() => void submitPassword()} />
+                  </Card>
+                ) : null}
                 {!state.backupOn && (state.statCity || state.groups.some((group) => group.allowed)) ? (
                   <InfoCard
                     tone="yellow"

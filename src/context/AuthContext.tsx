@@ -41,6 +41,8 @@ type AuthValue = {
   register: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
   continueAsGuest: () => Promise<void>;
+  /** Reads the profile from the server again (for example after the email was verified). Never throws. */
+  refreshUser: () => Promise<void>;
   /** Leave guest mode to reach the login screen again. Local data stays on the phone. */
   leaveGuest: () => Promise<void>;
   /**
@@ -168,6 +170,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    if (!token || !API_URL) return;
+    try {
+      const fresh = await api.me(token);
+      setUser(fresh);
+      await saveUser(fresh);
+    } catch {
+      // Offline or an old session: the saved profile stays.
+    }
+  }, [token]);
+
   const finishOnboarding = useCallback(async () => {
     await saveOnboarded();
     setOnboarded(true);
@@ -210,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       signOut,
       continueAsGuest,
+      refreshUser,
       leaveGuest,
       deleteAccount,
     }),
@@ -224,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       signOut,
       continueAsGuest,
+      refreshUser,
       leaveGuest,
       deleteAccount,
     ],

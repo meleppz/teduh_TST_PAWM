@@ -11,7 +11,47 @@ const SCHEMA = `
     display_name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     -- Only set when the user chooses to count in their city's anonymous statistics.
-    city TEXT
+    city TEXT,
+    -- Set when the user opens the link sent to their email. NULL = not verified.
+    email_verified_at TEXT,
+    -- 0 for an account that was born through the shared login and has no password yet.
+    has_password INTEGER NOT NULL DEFAULT 1
+  );
+
+  -- One-time links that prove an email address is the user's. Only a hash of the token is stored.
+  CREATE TABLE IF NOT EXISTS email_verifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications (user_id, created_at);
+
+  -- Shared account: which user here is which user at Healthify or TidurKu.
+  CREATE TABLE IF NOT EXISTS federation_links (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (issuer, subject),
+    UNIQUE (user_id, issuer)
+  );
+
+  -- Where the user chose "link to Healthify / TidurKu". Without it no assertion is issued.
+  CREATE TABLE IF NOT EXISTS federation_audiences (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    audience TEXT NOT NULL,
+    granted_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, audience)
+  );
+
+  -- Assertions already used, so none works twice. Rows expire after five minutes.
+  CREATE TABLE IF NOT EXISTS federation_jti (
+    jti TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS mood_entries (
@@ -109,6 +149,12 @@ function addMissingColumns(db) {
   const userColumns = db.prepare('PRAGMA table_info(users)').all();
   if (!userColumns.some((column) => column.name === 'city')) {
     db.exec('ALTER TABLE users ADD COLUMN city TEXT');
+  }
+  if (!userColumns.some((column) => column.name === 'email_verified_at')) {
+    db.exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT');
+  }
+  if (!userColumns.some((column) => column.name === 'has_password')) {
+    db.exec('ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1');
   }
 }
 

@@ -13,6 +13,8 @@ import { adminRoutes } from './routes/admin.js';
 import { assistRoutes } from './routes/assist.js';
 import { authRoutes } from './routes/auth.js';
 import { consentRoutes } from './routes/consents.js';
+import { emailVerificationAuthedRoutes, emailVerificationRoutes } from './routes/emailVerification.js';
+import { federationAuthedRoutes, federationPublicRoutes } from './routes/federation.js';
 import { copingRoutes } from './routes/coping.js';
 import { meRoutes } from './routes/me.js';
 import { moodRoutes } from './routes/mood.js';
@@ -20,7 +22,9 @@ import { partnerRoutes } from './routes/partner.js';
 import { sleepCityRoutes } from './routes/sleepCity.js';
 import { weatherRoutes } from './routes/weather.js';
 import { who5Routes } from './routes/who5.js';
+import { createFederation } from './services/federation.js';
 import { createAssistant } from './services/gemini.js';
+import { createMailer } from './services/mailer.js';
 import { swaggerCss, swaggerLightOnly } from './swaggerTheme.js';
 import { errorHandler, HttpError } from './utils/errors.js';
 
@@ -28,9 +32,15 @@ const OPENAPI_PATH = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
 const MASCOT_PATH = fileURLToPath(new URL('./assets/maskot.svg', import.meta.url));
 
 /** Builds the Express app. `db` and `config` are passed in so tests can use an in-memory database. */
-export function createApp({ db, config, assistant = createAssistant(config) }) {
+export function createApp({
+  db,
+  config,
+  assistant = createAssistant(config),
+  mailer = createMailer(config),
+  federation = createFederation(config),
+}) {
   const app = express();
-  const ctx = { db, config, assistant };
+  const ctx = { db, config, assistant, mailer, federation };
 
   // Behind Nginx and the Cloudflare tunnel, so the real client IP comes from the proxy header.
   app.set('trust proxy', 1);
@@ -80,6 +90,8 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
   api.use('/partner', partnerRoutes(ctx));
 
   api.use(ipLimiter);
+  api.use(federationPublicRoutes(ctx));
+  api.use(emailVerificationRoutes(ctx));
   api.use(authRoutes(ctx));
   api.use(weatherRoutes(ctx));
   api.use(sleepCityRoutes(ctx));
@@ -87,6 +99,8 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
   // Everything below needs a logged-in user.
   const authed = Router();
   authed.use(requireAuth(config, db));
+  authed.use(federationAuthedRoutes(ctx));
+  authed.use(emailVerificationAuthedRoutes(ctx));
   authed.use(meRoutes(ctx));
   authed.use(moodRoutes(ctx));
   authed.use(who5Routes(ctx));

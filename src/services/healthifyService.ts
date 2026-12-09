@@ -5,6 +5,7 @@ import { HEALTHIFY_URL } from '@/config';
 import { ApiError, NetworkError } from './api';
 import { getDatabaseOwner } from './db';
 import { partnerRequest } from './partnerRequest';
+import type { MedicineCategory } from './medicineNotes';
 import { getSetting, setSetting } from './settingsService';
 
 /**
@@ -29,6 +30,12 @@ export type Medicine = {
   stock: number;
   /** Healthify's estimate of how long the stock lasts, or null when it has none. */
   daysLeft: number | null;
+  /** From Healthify's catalogue. Null when it did not say (an older Healthify, or an old saved list). */
+  category: MedicineCategory | null;
+  /** Healthify's words: kantuk, susah_tidur, pola_tidur, mood. */
+  effects: string[];
+  /** Common effects from the label of the medicine. Not advice. */
+  sideEffects: string[];
 };
 
 type MedicineResponse = {
@@ -39,6 +46,9 @@ type MedicineResponse = {
   intakes_per_day: number;
   stock_units: number;
   days_left: number | null;
+  category?: string | null;
+  effects?: unknown;
+  side_effects?: unknown;
 };
 
 type Link = { token: string; email: string; expiresAt: number };
@@ -85,6 +95,10 @@ export async function unlinkHealthify(): Promise<void> {
 /** For a Teduh account that is being deleted: its database goes away, this removes the token. */
 export const forgetHealthifyToken = (owner: string) => SecureStore.deleteItemAsync(storeKey(owner));
 
+/** Only text goes through: a reply of another shape is treated as "nothing listed". */
+const texts = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
 const toMedicine = (item: MedicineResponse): Medicine => ({
   id: item.id,
   name: item.name,
@@ -93,6 +107,17 @@ const toMedicine = (item: MedicineResponse): Medicine => ({
   intakesPerDay: item.intakes_per_day,
   stock: item.stock_units,
   daysLeft: item.days_left,
+  category: item.category === 'fisik' || item.category === 'mental' ? item.category : null,
+  effects: texts(item.effects),
+  sideEffects: texts(item.side_effects),
+});
+
+/** A list saved before these fields existed has no category or effects: that reads as "none". */
+const fromCache = (medicine: Medicine): Medicine => ({
+  ...medicine,
+  category: medicine.category ?? null,
+  effects: medicine.effects ?? [],
+  sideEffects: medicine.sideEffects ?? [],
 });
 
 /** Fetches a fresh medicine list when it can, and otherwise returns what was fetched before. */
@@ -103,7 +128,9 @@ export async function loadMedicines(now: Date = new Date()): Promise<MedicineSta
   const cache = await getSetting<Cache | null>(CACHE_KEY, null);
   // The list of another Healthify account is never shown.
   const data =
-    cache && cache.email === link.email ? { fetchedAt: cache.fetchedAt, medicines: cache.medicines } : null;
+    cache && cache.email === link.email
+      ? { fetchedAt: cache.fetchedAt, medicines: cache.medicines.map(fromCache) }
+      : null;
   const linked = { status: 'linked', email: link.email, data } as const;
 
   if (now.getTime() >= link.expiresAt) return { ...linked, problem: 'expired' };

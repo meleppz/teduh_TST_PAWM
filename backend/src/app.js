@@ -17,6 +17,7 @@ import { copingRoutes } from './routes/coping.js';
 import { meRoutes } from './routes/me.js';
 import { moodRoutes } from './routes/mood.js';
 import { partnerRoutes } from './routes/partner.js';
+import { sleepCityRoutes } from './routes/sleepCity.js';
 import { weatherRoutes } from './routes/weather.js';
 import { who5Routes } from './routes/who5.js';
 import { createAssistant } from './services/gemini.js';
@@ -64,6 +65,7 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
   api.use(ipLimiter);
   api.use(authRoutes(ctx));
   api.use(weatherRoutes(ctx));
+  api.use(sleepCityRoutes(ctx));
 
   // Everything below needs a logged-in user.
   const authed = Router();

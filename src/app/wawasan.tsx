@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ProgressRing } from '@/components/charts/ProgressRing';
+import { CitySleepCard } from '@/components/CitySleepCard';
 import { InfoCard } from '@/components/InfoCard';
 import { StackHeader } from '@/components/ScreenHeader';
 import { SleepCard } from '@/components/SleepCard';
@@ -74,6 +75,7 @@ function Locked({ count, needed }: { count: number; needed: number }) {
       <Button label="Check-in hari ini" onPress={() => router.push('/checkin')} />
       {/* Sleep is compared per day, so it does not have to wait for the 14 check-ins. */}
       <SleepCard />
+      <CitySleepCard />
     </ScrollView>
   );
 }
@@ -103,6 +105,7 @@ function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> })
 
       {/* Sleep comes from TidurKu, weather from Healthify. Weather is not compared with mood. */}
       <SleepCard />
+      <CitySleepCard />
       <WeatherCard />
       <Text style={[Type.caption, layout.centerText]}>Ini pola yang teramati, bukan diagnosis.</Text>
     </ScrollView>

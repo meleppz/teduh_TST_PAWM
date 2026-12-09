@@ -33,6 +33,9 @@ export const config = {
   /** Healthify (another group), used only by GET /weather. Without a key there is no weather. */
   healthifyUrl: (process.env.HEALTHIFY_URL || 'https://healthify.stei.site/api').replace(/\/+$/, ''),
   healthifyApiKey: process.env.HEALTHIFY_API_KEY ?? '',
+  /** TidurKu (another group), used only by GET /sleep-city. Without a key there is no city sleep score. */
+  tidurkuUrl: (process.env.TIDURKU_URL || 'https://nomtan.stei.fun/api').replace(/\/+$/, ''),
+  tidurkuApiKey: process.env.TIDURKU_API_KEY ?? '',
   /** The aggregate index is hidden for groups smaller than this (FR-18). */
   minAggregateGroup: 5,
 };

@@ -904,6 +904,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /sleep-city:
+    get:
+      tags:
+        - Cuaca
+      summary: Skor tidur rata-rata satu kota
+      operationId: getSleepCity
+      description: |
+        Mengambil rata-rata skor tidur satu kota dari TidurKu (kelompok nomtan), lalu menyimpannya
+        sementara 30 menit. API key TidurKu disimpan di server. Yang dikirim ke TidurKu hanya nama kota,
+        tanpa data pengguna Teduh. TidurKu sendiri yang menahan angka sampai datanya cukup anonim;
+        selama itu jawabannya 404 (`NOT_ENOUGH_DATA`) dan aplikasi menyembunyikan kartunya.
+      security: []
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [bandung, jatinangor, jakarta, bogor, depok, cirebon, semarang, yogyakarta, surabaya, malang, denpasar, medan, palembang, balikpapan, makassar]
+      responses:
+        "200":
+          description: Skor tidur kota
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  city:
+                    type: string
+                    example: bandung
+                  name:
+                    type: string
+                    example: Bandung
+                  date:
+                    type: string
+                    format: date
+                    example: "2026-12-08"
+                  averageScore:
+                    type: number
+                    example: 81.4
+                  sampleSize:
+                    type: integer
+                    example: 8
+                  source:
+                    type: string
+                    example: TidurKu
+        "404":
+          description: Kota tidak ada di daftar, atau data TidurKu untuk kota ini belum cukup (`NOT_ENOUGH_DATA`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: TidurKu belum tersedia atau API key belum diisi (`SLEEP_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /consent-groups:
     get:
       tags:

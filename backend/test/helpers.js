@@ -17,6 +17,8 @@ export async function startServer(overrides = {}, { assistant } = {}) {
     geminiApiKey: '',
     // Nor the real Healthify.
     healthifyApiKey: '',
+    // Nor the real TidurKu.
+    tidurkuApiKey: '',
     ...overrides,
   };
   const db = openDb(':memory:');

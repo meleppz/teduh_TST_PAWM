@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Text } from 'react-native';
 
@@ -14,13 +14,24 @@ import { useAuth } from '@/context/AuthContext';
 import { ApiError, NetworkError } from '@/services/api';
 import { api } from '@/services/apiClient';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
+import { CITIES, getCity } from '@/services/weatherService';
 
 type Group = { name: string; allowed: boolean };
 
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; groups: Group[]; backupOn: boolean };
+  | {
+      status: 'ready';
+      groups: Group[];
+      backupOn: boolean;
+      /** The city counted in anonymous city statistics, or null (not sharing). */
+      statCity: string | null;
+      /** The city chosen for the weather card: the one the switch would share. */
+      weatherCity: string | null;
+    };
+
+const cityName = (id: string) => CITIES.find((city) => city.id === id)?.name ?? id;
 
 function explain(error: unknown): string {
   if (error instanceof NetworkError) return 'Tidak bisa terhubung ke server. Periksa internetmu lalu coba lagi.';
@@ -45,10 +56,12 @@ export default function ShareScreen() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [available, consents, backupOn] = await Promise.all([
+      const [available, consents, backupOn, mine, weatherCity] = await Promise.all([
         api.listConsentGroups(token),
         api.listConsents(token),
         isSyncEnabled(),
+        api.myCity(token),
+        getCity(),
       ]);
       const allowed = new Set(consents.map((item) => item.group));
       // A group that lost its API key stays listed while it has consent, so it can be revoked.
@@ -57,6 +70,8 @@ export default function ShareScreen() {
         status: 'ready',
         groups: [...names].sort().map((name) => ({ name, allowed: allowed.has(name) })),
         backupOn,
+        statCity: mine.city,
+        weatherCity,
       });
     } catch (error) {
       setState({ status: 'error', message: explain(error) });
@@ -97,6 +112,44 @@ export default function ShareScreen() {
     Alert.alert(`Izinkan ${title(group.name)}?`, backupOn ? shared : shared + backup, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Izinkan', onPress: () => void change(group.name, true, !backupOn) },
+    ]);
+  };
+
+  const changeCity = async (city: string | null, turnOnBackup: boolean) => {
+    if (!token) return;
+    setBusy(true);
+    try {
+      // The city first: when it fails, the backup is not switched on either.
+      await api.setMyCity(token, city);
+      if (turnOnBackup) await setSyncEnabled(true);
+    } catch (error) {
+      Alert.alert('Belum berhasil', explain(error));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  };
+
+  const toggleCity = (ready: Extract<State, { status: 'ready' }>) => {
+    if (busy) return;
+    if (ready.statCity) {
+      void changeCity(null, false);
+      return;
+    }
+    if (!ready.weatherCity) {
+      Alert.alert('Pilih kota dulu', 'Pilih kotamu di halaman cuaca, lalu nyalakan lagi pilihan ini.', [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Pilih kota', onPress: () => router.push('/kota') },
+      ]);
+      return;
+    }
+    const name = cityName(ready.weatherCity);
+    const shared = `Rata-rata mood dan skor WHO-5 kamu ikut dihitung dalam statistik ${name}, bersama pengguna lain di kota itu. Hasilnya anonim dan baru tampil kalau minimal 5 orang ikut. Nama kota dan angka itu bisa dibaca aplikasi lain yang punya izin dari Teduh. Jurnal dan isi check-in tidak ikut.`;
+    const backup =
+      '\n\nUntuk itu “Cadangkan ke server” ikut dinyalakan: check-in mood, hasil dan jawaban WHO-5, serta riwayat coping dikirim ke server Teduh.';
+    Alert.alert(`Ikut statistik ${name}?`, ready.backupOn ? shared : shared + backup, [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Ikut', onPress: () => void changeCity(ready.weatherCity, !ready.backupOn) },
     ]);
   };
 
@@ -172,11 +225,25 @@ export default function ShareScreen() {
                     />
                   ))
                 )}
-                {!state.backupOn && state.groups.some((group) => group.allowed) ? (
+                <Text style={layout.section}>Statistik kota</Text>
+                <RowCard
+                  icon="home"
+                  tone="blueSoft"
+                  title="Ikut statistik kotamu"
+                  subtitle={
+                    state.statCity
+                      ? `Ikut dihitung di ${cityName(state.statCity)}`
+                      : 'Tidak ikut. Angkamu tidak masuk statistik kota mana pun'
+                  }
+                  role="switch"
+                  checked={state.statCity !== null}
+                  onPress={() => toggleCity(state)}
+                />
+                {!state.backupOn && (state.statCity || state.groups.some((group) => group.allowed)) ? (
                   <InfoCard
                     tone="yellow"
                     title="Cadangan sedang mati"
-                    body="Ringkasan yang mereka lihat tidak diperbarui, tetapi data lama masih bisa dibaca. Matikan izinnya kalau mau menghentikan akses."
+                    body="Data yang mereka lihat tidak diperbarui, tetapi data lama masih bisa dibaca. Matikan izin atau statistik kota kalau mau menghentikan akses."
                   />
                 ) : null}
               </>

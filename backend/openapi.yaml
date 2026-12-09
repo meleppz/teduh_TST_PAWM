@@ -189,6 +189,69 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: deleteMe
+  /me/city:
+    get:
+      tags:
+        - Akun
+      summary: Kota yang dibagikan untuk statistik kota
+      description: Bernilai null bila pengguna tidak berbagi kota (bawaannya).
+      responses:
+        "200":
+          description: Kota saat ini
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  city:
+                    type: string
+                    nullable: true
+              example:
+                city: bandung
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getMeCity
+    put:
+      tags:
+        - Akun
+      summary: Ikut atau berhenti dari statistik kota
+      description: >
+        Isi `city` dengan id kota untuk ikut dihitung dalam rata-rata mood dan WHO-5 kota itu
+        (anonim, hanya tampil bila minimal 5 pengguna). Isi null untuk berhenti.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - city
+              properties:
+                city:
+                  type: string
+                  nullable: true
+            example:
+              city: bandung
+      responses:
+        "200":
+          description: Tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  city:
+                    type: string
+                    nullable: true
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: putMeCity
   /mood-entries:
     post:
       tags:
@@ -1093,6 +1156,51 @@ paths:
       description: >
         Rata-rata seluruh pengguna. Tiap rata-rata hanya diisi bila minimal 5 pengguna menyumbang data
         untuk rata-rata itu; bila tidak, nilainya null. Bila keduanya null, `available` bernilai false.
+        Dengan `city`, yang dihitung hanya pengguna yang memilih berbagi kotanya (opt-in), dengan batas
+        5 pengguna yang sama. Kota harus salah satu id kota yang sama dengan `/weather` (404 bila tidak ada).
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
+        - name: city
+          in: query
+          description: Id kota, misalnya `bandung`. Kosongkan untuk seluruh pengguna.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Indeks (dengan `city` dan `name` bila kota diminta)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/WellbeingIndex"
+                  - $ref: "#/components/schemas/CityWellbeingIndex"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Kota tidak ada di daftar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: getPartnerWellbeingIndex
+  /partner/wellbeing-index/cities:
+    get:
+      tags:
+        - API kelompok lain
+      summary: Indeks wellbeing semua kota
+      description: >
+        Daftar kota yang punya minimal 5 pengguna yang berbagi kota. Kota di bawah batas itu tidak
+        ditampilkan sama sekali, jadi daftar ini tidak membocorkan adanya kelompok kecil.
       security:
         - ApiKeyAuth: []
       parameters:
@@ -1105,16 +1213,16 @@ paths:
             default: 30
       responses:
         "200":
-          description: Indeks
+          description: Daftar kota
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WellbeingIndex"
+                $ref: "#/components/schemas/CityWellbeingList"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/RateLimited"
-      operationId: getPartnerWellbeingIndex
+      operationId: getPartnerWellbeingIndexCities
 components:
   securitySchemes:
     BearerAuth:
@@ -1462,5 +1570,47 @@ components:
         users: 12
         averageMood: 3.6
         averageWho5: 58.2
+    CityWellbeingIndex:
+      description: Sama dengan WellbeingIndex, ditambah kota yang diminta.
+      allOf:
+        - $ref: "#/components/schemas/WellbeingIndex"
+        - type: object
+          properties:
+            city:
+              type: string
+              example: bandung
+            name:
+              type: string
+              example: Bandung
+    CityWellbeingList:
+      type: object
+      properties:
+        periodDays:
+          type: integer
+        cities:
+          type: array
+          items:
+            type: object
+            properties:
+              city:
+                type: string
+              name:
+                type: string
+              users:
+                type: integer
+              averageMood:
+                type: number
+                nullable: true
+              averageWho5:
+                type: number
+                nullable: true
+      example:
+        periodDays: 30
+        cities:
+          - city: bandung
+            name: Bandung
+            users: 8
+            averageMood: 3.6
+            averageWho5: 58.2
 security:
   - BearerAuth: []

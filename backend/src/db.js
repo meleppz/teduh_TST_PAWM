@@ -9,7 +9,9 @@ const SCHEMA = `
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
     display_name TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    -- Only set when the user chooses to count in their city's anonymous statistics.
+    city TEXT
   );
 
   CREATE TABLE IF NOT EXISTS mood_entries (
@@ -103,6 +105,10 @@ function addMissingColumns(db) {
   const columns = db.prepare('PRAGMA table_info(mood_entries)').all();
   if (!columns.some((column) => column.name === 'entered_at')) {
     db.exec('ALTER TABLE mood_entries ADD COLUMN entered_at TEXT');
+  }
+  const userColumns = db.prepare('PRAGMA table_info(users)').all();
+  if (!userColumns.some((column) => column.name === 'city')) {
+    db.exec('ALTER TABLE users ADD COLUMN city TEXT');
   }
 }
 

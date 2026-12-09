@@ -87,6 +87,9 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET/POST /admin/api-keys`, `DELETE /admin/api-keys/{id}` | JWT admin | Terbitkan dan cabut API key per kelompok |
 | `GET /partner/users/{userId}/wellbeing-summary` | `X-API-Key` | Ringkasan wellbeing (hanya bila ada consent) |
 | `GET /partner/wellbeing-index?days=30` | `X-API-Key` | Indeks agregat anonim (tiap rata-rata disembunyikan bila < 5 pengguna) |
+| `GET /partner/wellbeing-index?city=bandung` | `X-API-Key` | Indeks satu kota (hanya pengguna yang memilih berbagi kota, batas 5 pengguna yang sama) |
+| `GET /partner/wellbeing-index/cities` | `X-API-Key` | Semua kota yang sudah punya minimal 5 pengguna (kota yang lebih kecil tidak ditampilkan) |
+| `GET/PUT /me/city` | JWT | Ikut (id kota) atau berhenti (`null`) dari statistik kota; bawaannya tidak berbagi |
 
 ### Kode status
 
@@ -130,7 +133,17 @@ curl $BASE/partner/users/$USER_ID/wellbeing-summary -H "X-API-Key: $API_KEY"
 # 5. Indeks agregat anonim
 curl "$BASE/partner/wellbeing-index?days=30" -H "X-API-Key: $API_KEY"
 # {"periodDays":30,"available":true,"users":12,"averageMood":3.6,"averageWho5":58.2}
+
+# 6. Indeks per kota (id kota sama dengan /weather, misalnya bandung)
+curl "$BASE/partner/wellbeing-index?city=bandung&days=30" -H "X-API-Key: $API_KEY"
+# {"city":"bandung","name":"Bandung","periodDays":30,"available":true,"users":8,"averageMood":3.6,"averageWho5":58.2}
+
+# 7. Semua kota yang datanya cukup untuk ditampilkan
+curl "$BASE/partner/wellbeing-index/cities?days=30" -H "X-API-Key: $API_KEY"
+# {"periodDays":30,"cities":[{"city":"bandung","name":"Bandung","users":8,"averageMood":3.6,"averageWho5":58.2}]}
 ```
+
+Kota tidak dibaca dari data pengguna lain: hanya pengguna yang memanggil `PUT /me/city` yang dihitung, dan keluar dari hitungan begitu memanggilnya lagi dengan `null`. Akun uji semuanya berkota `bandung`.
 
 Contoh simpan check-in (pengguna aplikasi):
 

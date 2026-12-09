@@ -28,6 +28,11 @@ describe('test accounts', () => {
     assert.equal(index.users, 5);
     assert.equal(typeof index.averageMood, 'number');
     assert.equal(typeof index.averageWho5, 'number');
+
+    // The test accounts share one city, so the city statistics have numbers right away.
+    const city = (await api.call('GET', '/partner/wellbeing-index?city=bandung', { key: apiKey })).body;
+    assert.equal(city.available, true);
+    assert.equal(city.users, 5);
     api.close();
   });
 

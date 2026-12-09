@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { LineIcon } from '@/components/LineIcon';
 import { Tap } from '@/components/ui/Tap';
-import { Palette, Radius, Raised, Surface, Tones, Type } from '@/constants/theme';
+import { Floating, Palette, Radius, Raised, Surface, Tones, Type } from '@/constants/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Surface.hairline,
     backgroundColor: Palette.surface,
-    boxShadow: [{ offsetX: 0, offsetY: 12, blurRadius: 30, color: 'rgba(10,72,122,0.16)' }],
+    boxShadow: Floating.bar,
   },
   item: {
     minWidth: 62,
@@ -143,6 +143,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Palette.primary,
-    boxShadow: [{ offsetX: 0, offsetY: 8, blurRadius: 16, color: 'rgba(26,127,209,0.35)' }],
+    boxShadow: Floating.active,
   },
 });

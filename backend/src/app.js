@@ -17,6 +17,7 @@ import { copingRoutes } from './routes/coping.js';
 import { meRoutes } from './routes/me.js';
 import { moodRoutes } from './routes/mood.js';
 import { partnerRoutes } from './routes/partner.js';
+import { weatherRoutes } from './routes/weather.js';
 import { who5Routes } from './routes/who5.js';
 import { createAssistant } from './services/gemini.js';
 import { errorHandler, HttpError } from './utils/errors.js';
@@ -48,7 +49,7 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
       next(new HttpError(429, 'RATE_LIMITED', 'Terlalu banyak permintaan. Coba lagi sebentar.')),
   });
 
-  // Public: health, docs, partner API (own auth) and login.
+  // Public: health, docs, partner API (own auth), login and weather.
   api.get('/health', (_req, res) => {
     db.prepare('SELECT 1').get();
     res.json({ status: 'ok', service: 'teduh-core', time: new Date().toISOString() });
@@ -62,6 +63,7 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
 
   api.use(ipLimiter);
   api.use(authRoutes(ctx));
+  api.use(weatherRoutes(ctx));
 
   // Everything below needs a logged-in user.
   const authed = Router();

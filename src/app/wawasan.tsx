@@ -7,6 +7,7 @@ import { ProgressRing } from '@/components/charts/ProgressRing';
 import { InfoCard } from '@/components/InfoCard';
 import { StackHeader } from '@/components/ScreenHeader';
 import { SleepCard } from '@/components/SleepCard';
+import { WeatherCard } from '@/components/WeatherCard';
 import { Card } from '@/components/ui/Card';
 import { Hero, layout, Loading } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
@@ -100,13 +101,9 @@ function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> })
         ))
       )}
 
-      {/* Sleep comes from TidurKu. Weather has no source yet. */}
+      {/* Sleep comes from TidurKu, weather from Healthify. Weather is not compared with mood. */}
       <SleepCard />
-      <InfoCard
-        tone="white"
-        title="Cuaca · Belum tertaut"
-        body="Data cuaca belum terhubung. Belum ada pola yang bisa ditampilkan."
-      />
+      <WeatherCard />
       <Text style={[Type.caption, layout.centerText]}>Ini pola yang teramati, bukan diagnosis.</Text>
     </ScrollView>
   );

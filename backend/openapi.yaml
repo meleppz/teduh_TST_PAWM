@@ -8,7 +8,7 @@ info:
     **Autentikasi**
     - Pengguna aplikasi: JWT, header `Authorization: Bearer <token>` (dari `/auth/login`).
     - Kelompok lain (server ke server): header `X-API-Key` (dari admin Teduh), hanya untuk `/partner/*`.
-    - Publik: `/health` dan dokumentasi ini.
+    - Publik: `/health`, `/weather`, dan dokumentasi ini.
 
     **Bentuk error** selalu `{ "error": { "code", "message", "details" } }`.
     Status yang dipakai: 400 data tidak valid, 401 belum login / key salah, 403 tidak punya izin,
@@ -33,6 +33,8 @@ tags:
     description: Indeks kesejahteraan WHO-5, diisi paling sering sekali per 14 hari.
   - name: Coping
     description: Katalog latihan, pencatatan sesi, rekomendasi, dan saran berbantuan AI.
+  - name: Cuaca
+    description: Prakiraan hari hujan dan lembap per kota, diteruskan dari Healthify (kelompok lain).
   - name: Izin berbagi data
     description: Pengguna menentukan kelompok mana yang boleh membaca ringkasannya.
   - name: Admin
@@ -784,6 +786,61 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: postCopingAssist
+  /weather:
+    get:
+      tags:
+        - Cuaca
+      summary: Prakiraan cuaca satu kota
+      operationId: getWeather
+      description: |
+        Mengambil jumlah hari hujan dan lembap dari Healthify, lalu menyimpannya sementara 30 menit.
+        API key Healthify disimpan di server. Tidak ada data pengguna yang dikirim ke Healthify.
+      security: []
+      parameters:
+        - name: city
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [bandung, jatinangor, jakarta, bogor, depok, cirebon, semarang, yogyakarta, surabaya, malang, denpasar, medan, palembang, balikpapan, makassar]
+      responses:
+        "200":
+          description: Prakiraan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  city:
+                    type: string
+                    example: bandung
+                  name:
+                    type: string
+                    example: Bandung
+                  days:
+                    type: integer
+                    example: 7
+                  rainyDays:
+                    type: integer
+                    description: Hari dengan curah hujan minimal 10 mm.
+                    example: 5
+                  humidDays:
+                    type: integer
+                    description: Hari dengan kelembapan rata-rata minimal 80%.
+                    example: 3
+                  source:
+                    type: string
+                    example: Healthify
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: Healthify belum tersedia atau API key belum diisi (`WEATHER_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /consent-groups:
     get:
       tags:

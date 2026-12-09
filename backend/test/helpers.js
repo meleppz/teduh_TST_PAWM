@@ -15,6 +15,8 @@ export async function startServer(overrides = {}, { assistant } = {}) {
     ipRateLimitPerMinute: 1000,
     // Tests never call the real Gemini API.
     geminiApiKey: '',
+    // Nor the real Healthify.
+    healthifyApiKey: '',
     ...overrides,
   };
   const db = openDb(':memory:');

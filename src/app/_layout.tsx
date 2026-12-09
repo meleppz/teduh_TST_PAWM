@@ -81,6 +81,9 @@ function Navigator() {
         <Stack.Screen name="krisis" />
         <Stack.Screen name="wawasan" />
         <Stack.Screen name="tidur" />
+        <Stack.Screen name="obat" />
+        <Stack.Screen name="kota" />
+        <Stack.Screen name="tema" />
       </Stack.Protected>
       <Stack.Protected guard={onboarded && signedOut}>
         <Stack.Screen name="masuk" />

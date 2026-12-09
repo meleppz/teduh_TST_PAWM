@@ -9,7 +9,7 @@ import { useTabSpace } from '@/components/TabBar';
 import { Card } from '@/components/ui/Card';
 import { CenterHero, layout } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
-import { Radius, Tones, Type, type Tone } from '@/constants/theme';
+import { Radius, THEMES, themeName, Tones, Type, type Tone } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { isSyncEnabled, setSyncEnabled } from '@/services/syncService';
 
@@ -121,6 +121,24 @@ export default function ProfilScreen() {
             ))}
           </View>
         ))}
+
+        <RowCard
+          icon="heart"
+          tone="yellowSoft"
+          title="Obat"
+          subtitle="Lihat daftar obatmu dari Healthify"
+          trailing="arrow-right"
+          onPress={() => router.push('/obat')}
+        />
+
+        <RowCard
+          icon="magic-star"
+          tone="blue"
+          title="Tema warna"
+          subtitle={`${THEMES[themeName].label} · Ganti warna aplikasi`}
+          trailing="arrow-right"
+          onPress={() => router.push('/tema')}
+        />
 
         {signedIn && backupOn !== undefined ? (
           <RowCard

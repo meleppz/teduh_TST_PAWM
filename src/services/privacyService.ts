@@ -1,14 +1,16 @@
 import { CLAIMED_KEY, getDb } from './db';
+import { unlinkHealthify } from './healthifyService';
 import { cancelAllReminders } from './reminderService';
 import { unlinkTidurku } from './tidurkuService';
 
 /**
  * Deletes everything Teduh keeps on this phone for whoever is using it now (UC-13): check-ins,
- * WHO-5, coping, journal, settings and the link to TidurKu. The account itself is not touched: see `deleteAccount` in
+ * WHO-5, coping, journal, settings and the links to TidurKu and Healthify. The account itself is not touched: see `deleteAccount` in
  * the auth context for that.
  */
 export async function clearAllData(): Promise<void> {
   await unlinkTidurku();
+  await unlinkHealthify();
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM mood_entries');

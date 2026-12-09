@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { InfoCard } from '@/components/InfoCard';
@@ -9,7 +9,7 @@ import { TextField } from '@/components/TextField';
 import { Card } from '@/components/ui/Card';
 import { Hero, layout, Loading } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
-import { Type } from '@/constants/theme';
+import { Palette, Radius, Surface, Tones, Type } from '@/constants/theme';
 import { ApiError, NetworkError } from '@/services/api';
 import {
   linkHealthify,
@@ -18,6 +18,7 @@ import {
   type Medicine,
   type MedicineState,
 } from '@/services/healthifyService';
+import { hasNotes, isHighlighted, labelsOf, sideEffectLine, summarize } from '@/services/medicineNotes';
 import { formatDayMonth } from '@/utils/date';
 
 const PROBLEMS = {
@@ -43,6 +44,32 @@ function describe({ unit, dosePerIntake, intakesPerDay, stock, daysLeft }: Medic
   const name = unit || 'unit';
   const left = daysLeft === null ? '' : `, cukup sekitar ${amount(daysLeft)} hari`;
   return `${amount(dosePerIntake)} ${name} sekali minum, ${intakesPerDay} kali sehari.\nSisa ${amount(stock)} ${name}${left}.`;
+}
+
+/**
+ * One medicine. When it is a mental health medicine or may affect mood the card gets a warm fill,
+ * and the labels say why in words, so the colour is never the only sign. Teduh only repeats
+ * Healthify's catalogue here.
+ */
+function MedicineCard({ medicine }: { medicine: Medicine }) {
+  const labels = labelsOf(medicine);
+  const effects = sideEffectLine(medicine.sideEffects);
+  return (
+    <Card fill={isHighlighted(medicine) ? Tones.yellowSoft : undefined} style={styles.medicine}>
+      <Text style={Type.subheading}>{medicine.name}</Text>
+      {labels.length > 0 ? (
+        <View style={styles.tags}>
+          {labels.map((label) => (
+            <View key={label} style={styles.tag}>
+              <Text style={Type.caption}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Text style={Type.body}>{describe(medicine)}</Text>
+      {effects ? <Text style={Type.body}>{effects}</Text> : null}
+    </Card>
+  );
 }
 
 /** Links the user's own Healthify account and lists their medicines. */
@@ -102,6 +129,7 @@ export default function MedicineScreen() {
   };
 
   const linked = state?.status === 'linked' ? state : null;
+  const summary = linked?.data ? summarize(linked.data.medicines) : null;
   const needsLogin = state?.status === 'unlinked' || linked?.problem === 'expired';
 
   return (
@@ -131,9 +159,16 @@ export default function MedicineScreen() {
                 {linked.data?.medicines.length === 0 ? (
                   <InfoCard tone="white" title="Belum ada obat" body="Tambahkan obat di aplikasi Healthify." />
                 ) : null}
+                {summary ? <InfoCard tone="yellowSoft" title="Perlu kamu tahu" body={summary} /> : null}
                 {linked.data?.medicines.map((medicine) => (
-                  <InfoCard key={medicine.id} tone="white" title={medicine.name} body={describe(medicine)} />
+                  <MedicineCard key={medicine.id} medicine={medicine} />
                 ))}
+                {linked.data?.medicines.some(hasNotes) ? (
+                  <Text style={[Type.caption, layout.centerText]}>
+                    Efek di atas adalah info umum dari label obat lewat Healthify, bukan saran medis dan bukan
+                    penyebab perasaanmu. Bicarakan dengan dokter atau apoteker sebelum mengubah obatmu.
+                  </Text>
+                ) : null}
               </>
             ) : (
               <>
@@ -190,4 +225,14 @@ export default function MedicineScreen() {
 
 const styles = StyleSheet.create({
   form: { padding: 18, gap: 14 },
+  medicine: { padding: 18, gap: 8 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Surface.hairline,
+    backgroundColor: Palette.surface,
+  },
 });

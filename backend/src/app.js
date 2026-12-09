@@ -21,9 +21,11 @@ import { sleepCityRoutes } from './routes/sleepCity.js';
 import { weatherRoutes } from './routes/weather.js';
 import { who5Routes } from './routes/who5.js';
 import { createAssistant } from './services/gemini.js';
+import { swaggerCss, swaggerLightOnly } from './swaggerTheme.js';
 import { errorHandler, HttpError } from './utils/errors.js';
 
 const OPENAPI_PATH = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
+const MASCOT_PATH = fileURLToPath(new URL('./assets/maskot.svg', import.meta.url));
 
 /** Builds the Express app. `db` and `config` are passed in so tests can use an in-memory database. */
 export function createApp({ db, config, assistant = createAssistant(config) }) {
@@ -58,7 +60,22 @@ export function createApp({ db, config, assistant = createAssistant(config) }) {
 
   const spec = YAML.parse(readFileSync(OPENAPI_PATH, 'utf8'));
   api.get('/openapi.yaml', (_req, res) => res.type('text/yaml').send(readFileSync(OPENAPI_PATH, 'utf8')));
-  api.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'Teduh API' }));
+  // The mascot of the docs page: in its header (swaggerTheme.js) and as the icon of the browser tab.
+  const mascot = readFileSync(MASCOT_PATH);
+  api.get('/docs/maskot.svg', (_req, res) => {
+    res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(mascot);
+  });
+  api.use(
+    '/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(spec, {
+      customSiteTitle: 'Teduh API',
+      customfavIcon: '/api/docs/maskot.svg',
+      customCss: swaggerCss,
+      customJsStr: swaggerLightOnly,
+      swaggerOptions: { persistAuthorization: true, defaultModelsExpandDepth: 0 },
+    }),
+  );
 
   api.use('/partner', partnerRoutes(ctx));
 

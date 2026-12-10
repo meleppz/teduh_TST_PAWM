@@ -9,7 +9,7 @@ export const EMOTIONS = ['Senang', 'Tenang', 'Bersyukur', 'Cemas', 'Sedih', 'Mar
 export const CONTEXTS = ['Kuliah', 'Tugas', 'Keluarga', 'Teman', 'Tidur', 'Kesehatan', 'Keuangan'];
 
 /** How many days back a check-in may be filled in afterwards (the app uses the same number). */
-export const BACKFILL_DAYS = 7;
+export const BACKFILL_DAYS = 14;
 /** How long an offline edit or delete may take to reach the server. */
 export const LATE_CHANGE_DAYS = 7;
 /** A phone's clock may run a little ahead of the server's. */

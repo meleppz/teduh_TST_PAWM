@@ -1,5 +1,6 @@
 import { CLAIMED_KEY, getDb } from './db';
 import { unlinkHealthify } from './healthifyService';
+import { setSyncEnabled } from './syncService';
 import { cancelAllReminders } from './reminderService';
 import { unlinkTidurku } from './tidurkuService';
 
@@ -8,7 +9,7 @@ import { unlinkTidurku } from './tidurkuService';
  * WHO-5, coping, journal, settings and the links to TidurKu and Healthify. The account itself is not touched: see `deleteAccount` in
  * the auth context for that.
  */
-export async function clearAllData(): Promise<void> {
+export async function clearAllData(signedIn: boolean): Promise<void> {
   await unlinkTidurku();
   await unlinkHealthify();
   const db = await getDb();
@@ -22,5 +23,7 @@ export async function clearAllData(): Promise<void> {
     // The "guest data already taken over" mark stays, or the next sign-in could take it over again.
     await db.runAsync('DELETE FROM settings WHERE key <> ?', CLAIMED_KEY);
   });
+  // Off for an account that stays signed in, or the next backup run would bring the data back.
+  if (signedIn) await setSyncEnabled(false);
   await cancelAllReminders();
 }

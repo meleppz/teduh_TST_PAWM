@@ -148,6 +148,7 @@ describe('mood check-ins', () => {
     assert.equal((await post({ mood: 3, recordedAt: days(2) })).status, 400);
     assert.equal((await post({ mood: 3, recordedAt: days(-20), enteredAt: now })).status, 400);
     assert.equal((await post({ mood: 3, enteredAt: now })).status, 400);
+    assert.equal((await post({ mood: 3, recordedAt: days(-14), enteredAt: now })).status, 201);
     // An old check-in made offline and synced late (no enteredAt) is still accepted.
     assert.equal((await post({ mood: 3, recordedAt: days(-20) })).status, 201);
   });

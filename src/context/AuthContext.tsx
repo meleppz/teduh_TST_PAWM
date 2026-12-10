@@ -15,7 +15,7 @@ import {
 import { claimGuestData, deleteOwnerDatabase, switchDatabaseOwner } from '@/services/db';
 import { forgetHealthifyToken } from '@/services/healthifyService';
 import { cancelAllReminders, syncReminders } from '@/services/reminderService';
-import { requestSync, setSyncToken } from '@/services/syncService';
+import { enableSyncUnlessTurnedOff, requestSync, setSyncToken } from '@/services/syncService';
 import { forgetTidurkuToken } from '@/services/tidurkuService';
 
 /**
@@ -120,14 +120,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [finishSignOut]);
 
   // The optional backup (syncService) needs the login token. It catches up when the app opens,
-  // after signing in, and whenever the app comes back to the front. It does nothing unless the
-  // user turned the backup on.
+  // after signing in, and whenever the app comes back to the front. It does nothing while the
+  // backup is off.
   useEffect(() => {
     setSyncToken(token);
     if (!token) return;
-    requestSync(0);
+    requestSync(0, { restore: true });
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') requestSync(0);
+      if (state === 'active') requestSync(0, { restore: true });
     });
     return () => subscription.remove();
   }, [token]);
@@ -141,6 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Signing in matters more than moving old guest data; it stays safe in the guest database.
       console.warn('Data tamu belum bisa dipindahkan', error);
     }
+    // Before the token is set, so the first backup run already sees it.
+    await enableSyncUnlessTurnedOff();
     // Reminders were switched off at sign-out: bring back the ones this account chose.
     void syncReminders();
     setToken(response.token);

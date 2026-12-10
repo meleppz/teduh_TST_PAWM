@@ -91,14 +91,21 @@ export function WeekSky({ now, averages, fillable }: Props) {
   );
 }
 
-/** The current month as a calendar of clouds. */
+/** The current month as a calendar of clouds, reaching back far enough to fill in missed days. */
 export function MonthSky({ now, averages, fillable }: Props) {
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
   const length = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  // The oldest day that can still be filled in may belong to the previous month.
+  const oldest = [...fillable].sort()[0];
+  const before: Date[] = [];
+  for (let date = addDays(first, -1); oldest && localDay(date) >= oldest; date = addDays(date, -1)) {
+    before.unshift(date);
+  }
   // Weeks start on Monday.
-  const blanks = (first.getDay() + 6) % 7;
+  const blanks = ((before[0] ?? first).getDay() + 6) % 7;
   const cells = [
     ...Array.from({ length: blanks }, () => null),
+    ...before,
     ...Array.from({ length }, (_, i) => new Date(now.getFullYear(), now.getMonth(), i + 1)),
   ];
 

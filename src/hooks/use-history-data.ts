@@ -9,6 +9,8 @@ import {
 import { listAssessments, type Assessment } from '@/services/who5Service';
 import { addDays, localDay } from '@/utils/date';
 
+import { useRestoreTick } from './use-restore-tick';
+
 export type HistoryData = {
   loading: boolean;
   /** Latest two check-ins, newest first. */
@@ -25,9 +27,12 @@ const INITIAL: HistoryData = { loading: true, recent: [], averages: {}, assessme
 export function useHistoryData(): HistoryData {
   const [data, setData] = useState<HistoryData>(INITIAL);
 
+  const restored = useRestoreTick();
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      void restored; // new data arrived from the server: load again
       (async () => {
         try {
           // 37 days always reaches back to the start of both the current week and month.
@@ -47,7 +52,7 @@ export function useHistoryData(): HistoryData {
       return () => {
         active = false;
       };
-    }, []),
+    }, [restored]),
   );
 
   return data;

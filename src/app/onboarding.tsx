@@ -25,7 +25,7 @@ const PAGES = [
   },
   {
     title: 'Ceritamu,\npunya kamu.',
-    body: 'Data tersimpan di ponselmu. Kamu yang memilih apa yang dicatat dan kapan ingin menghapusnya.',
+    body: 'Jurnalmu hanya ada di ponsel. Kalau punya akun, catatan mood dicadangkan ke server, dan bisa kamu matikan kapan saja.',
     action: 'Lanjut',
   },
   {

@@ -26,6 +26,12 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+/** Whether anything was ever stored for this account that a deletion would destroy. */
+const hasRecords = (db, userId) =>
+  ['mood_entries', 'who5_assessments', 'coping_sessions'].some((table) =>
+    db.prepare(`SELECT 1 FROM ${table} WHERE user_id = ? LIMIT 1`).get(userId),
+  );
+
 const publicUser = (row) => ({
   id: row.id,
   email: row.email,
@@ -48,7 +54,10 @@ export function authRoutes(ctx) {
     const existing = db.prepare('SELECT id, has_password, email_verified_at FROM users WHERE email = ?').get(body.email);
     // An account that only exists because of the shared login, with no password and an unverified email,
     // has not been claimed by anyone: a real sign-up for that email wins and replaces it (shared-account rules).
-    const unclaimed = existing && existing.has_password === 0 && !existing.email_verified_at;
+    // Not when it already holds records: knowing an email must never be enough to erase someone's data.
+    // The owner of the email can still get in with "forgot password".
+    const unclaimed =
+      existing && existing.has_password === 0 && !existing.email_verified_at && !hasRecords(db, existing.id);
     if (existing && !unclaimed) throw conflict('EMAIL_TAKEN', 'Email ini sudah terdaftar.');
 
     const id = randomUUID();

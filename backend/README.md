@@ -199,7 +199,7 @@ Pantau beban dengan `docker stats` dan `free -h`.
 
 ### Backup
 
-`sh scripts/backup.sh` membuat salinan konsisten database ke `backup/` dan menyimpan 14 salinan terbaru. Pasang di cron untuk backup harian.
+`sh scripts/backup.sh` membuat salinan konsisten database ke `backup/` dan menyimpan 14 salinan terbaru, beserta salinan `federation-key.pem` (rahasia, jangan dibagikan). Pasang di cron untuk backup harian.
 
 ### Aturan STB yang dipatuhi
 
@@ -223,7 +223,7 @@ Teduh, Healthify, dan TidurKu saling menerbitkan dan saling memeriksa token jami
 - Token: JWT EdDSA (Ed25519), `iss`/`aud` salah satu dari `teduh`, `healthify`, `tidurku`, berlaku 120 detik, `jti` hanya sekali pakai. Isinya hanya `sub`, `email`, `email_verified`, dan `name`.
 - Kunci privat dibuat otomatis di folder data (`federation-key.pem`) saat pertama jalan di produksi, atau diisi lewat `FEDERATION_PRIVATE_KEY`. Hanya kunci publik yang disajikan di `/.well-known/jwks.json`.
 - Teduh mengambil JWKS Healthify dan TidurKu dari `HEALTHIFY_URL` dan `TIDURKU_URL` (disimpan 10 menit).
-- Akun lama disambungkan otomatis hanya bila email terverifikasi di kedua sisi; selain itu diminta kata sandi akun Teduh sekali. Akun yang lahir lewat login bersama tidak punya kata sandi dan emailnya belum terverifikasi. Pendaftaran biasa dengan email yang sama menggantikannya.
+- Akun lama disambungkan otomatis hanya bila email terverifikasi di kedua sisi; selain itu diminta kata sandi akun Teduh sekali. Akun yang lahir lewat login bersama tidak punya kata sandi dan emailnya belum terverifikasi. Pendaftaran biasa dengan email yang sama menggantikannya, kecuali akun itu sudah menyimpan check-in, WHO-5, atau riwayat coping: pendaftaran ditolak (`EMAIL_TAKEN`) dan pemilik email bisa masuk lewat "lupa kata sandi".
 - Verifikasi email: tautan 24 jam, sekali pakai, hanya hash token yang disimpan, maksimal 3 pengiriman per jam. Email dikirim lewat Gmail (`GMAIL_USER` + `GMAIL_APP_PASSWORD`, kata sandi aplikasi) atau Resend (`RESEND_API_KEY`); tanpa keduanya tautan hanya dicetak di log (tidak di produksi).
 - Belum ada: memberi tahu aplikasi lain saat akun dihapus di Teduh.
 

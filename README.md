@@ -91,6 +91,7 @@ Server produksi: `https://teduh.stei.site/api`, berjalan di STB di belakang Clou
 ```bash
 npx tsc --noEmit
 npx expo lint
+npm test               # unit test Jest aplikasi (tambah -- --coverage untuk cakupan)
 cd backend && npm test
 ```
 

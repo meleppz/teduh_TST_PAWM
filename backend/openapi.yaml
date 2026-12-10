@@ -469,6 +469,107 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           description: "`PASSWORD_ALREADY_SET`"
+    put:
+      tags:
+        - Autentikasi
+      summary: Ganti kata sandi
+      description: Semua login lama gugur. Jawabannya berisi token baru untuk perangkat ini.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        "200":
+          description: Tersimpan, berisi `token` dan `user`
+        "400":
+          description: "`WRONG_PASSWORD` atau `VALIDATION_ERROR`"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/password/forgot:
+    post:
+      tags:
+        - Autentikasi
+      summary: Minta tautan lupa kata sandi
+      description: Jawabannya selalu sama (202), terdaftar atau tidak. Maksimal 3 email per jam per akun.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "202":
+          description: Diterima
+        "400":
+          $ref: "#/components/responses/ValidationError"
+  /auth/password/reset:
+    get:
+      tags:
+        - Autentikasi
+      summary: Halaman dari tautan di email
+      description: Menampilkan isian kata sandi baru. Token baru terpakai saat disimpan.
+      security: []
+      parameters:
+        - name: token
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Halaman HTML
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      tags:
+        - Autentikasi
+      summary: Simpan kata sandi baru dengan token dari tautan
+      description: >-
+        Token berlaku 60 menit dan sekali pakai. Semua login lama gugur dan email dianggap terverifikasi.
+        Bila email belum pernah terverifikasi, tautan ke aplikasi lain ikut dihapus.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - newPassword
+              properties:
+                token:
+                  type: string
+                  description: 64 karakter heksadesimal.
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        "204":
+          description: Tersimpan
+        "400":
+          description: "`RESET_INVALID` atau `VALIDATION_ERROR`"
   /auth/email/verify/request:
     post:
       tags:

@@ -101,6 +101,9 @@ Semua berawalan `/api`. Detail lengkap dan skema ada di Swagger UI.
 | `GET /me/federation`, `PUT/DELETE /me/federation/{app}` | JWT | Tautkan atau batalkan aplikasi yang boleh dimasuki otomatis |
 | `DELETE /auth/federation/link` | JWT | Putuskan tautan identitas |
 | `POST /me/password` | JWT | Kata sandi pertama untuk akun yang lahir lewat login bersama |
+| `PUT /me/password` | JWT | Ganti kata sandi; login lama gugur |
+| `POST /auth/password/forgot` | – | Kirim tautan lupa kata sandi (selalu 202) |
+| `GET, POST /auth/password/reset` | token email | Halaman dan penyimpanan kata sandi baru (60 menit, sekali pakai) |
 | `POST /auth/email/verify/request`, `POST /auth/email/verify` | JWT / token | Kirim ulang email verifikasi; verifikasi dengan token dari tautan |
 
 ### Kode status

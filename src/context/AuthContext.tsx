@@ -40,6 +40,8 @@ type AuthValue = {
   signIn: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Throws an ApiError or NetworkError and changes nothing when the server refuses. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   continueAsGuest: () => Promise<void>;
   /** Reads the profile from the server again (for example after the email was verified). Never throws. */
   refreshUser: () => Promise<void>;
@@ -161,6 +163,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [startSession],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!token) throw new Error('Belum masuk.');
+      const response = await api.changePassword(token, currentPassword, newPassword);
+      // The old token stopped working with the old password.
+      await saveSession(response.token, response.user);
+      setToken(response.token);
+      setUser(response.user);
+    },
+    [token],
+  );
+
   const continueAsGuest = useCallback(async () => {
     await setGuest(true);
     void syncReminders();
@@ -224,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       register,
       signOut,
+      changePassword,
       continueAsGuest,
       refreshUser,
       leaveGuest,
@@ -239,6 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       register,
       signOut,
+      changePassword,
       continueAsGuest,
       refreshUser,
       leaveGuest,

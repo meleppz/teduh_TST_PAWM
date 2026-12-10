@@ -221,7 +221,7 @@ Teduh, Healthify, dan TidurKu saling menerbitkan dan saling memeriksa token jami
 - Kunci privat dibuat otomatis di folder data (`federation-key.pem`) saat pertama jalan di produksi, atau diisi lewat `FEDERATION_PRIVATE_KEY`. Hanya kunci publik yang disajikan di `/.well-known/jwks.json`.
 - Teduh mengambil JWKS Healthify dan TidurKu dari `HEALTHIFY_URL` dan `TIDURKU_URL` (disimpan 10 menit).
 - Akun lama disambungkan otomatis hanya bila email terverifikasi di kedua sisi; selain itu diminta kata sandi akun Teduh sekali. Akun yang lahir lewat login bersama tidak punya kata sandi dan emailnya belum terverifikasi. Pendaftaran biasa dengan email yang sama menggantikannya.
-- Verifikasi email: tautan 24 jam, sekali pakai, hanya hash token yang disimpan, maksimal 3 pengiriman per jam. Tanpa `RESEND_API_KEY` tautan hanya dicetak di log (tidak di produksi).
+- Verifikasi email: tautan 24 jam, sekali pakai, hanya hash token yang disimpan, maksimal 3 pengiriman per jam. Email dikirim lewat Gmail (`GMAIL_USER` + `GMAIL_APP_PASSWORD`, kata sandi aplikasi) atau Resend (`RESEND_API_KEY`); tanpa keduanya tautan hanya dicetak di log (tidak di produksi).
 - Belum ada: memberi tahu aplikasi lain saat akun dihapus di Teduh.
 
 ## Kesepakatan integrasi dengan kelompok lain

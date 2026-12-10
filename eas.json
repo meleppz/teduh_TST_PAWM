@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "release": {
+      "distribution": "internal",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://teduh.stei.site/api",
+        "EXPO_PUBLIC_HEALTHIFY_URL": "https://healthify.stei.site/api",
+        "EXPO_PUBLIC_TIDURKU_URL": "https://nomtan.stei.fun/api"
+      }
+    }
+  }
+}

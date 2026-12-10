@@ -21,6 +21,7 @@
     "express-rate-limit": "^8.0.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.6",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.8.0",
     "zod": "^4.0.0"

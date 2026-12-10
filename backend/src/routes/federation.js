@@ -77,22 +77,26 @@ export function federationPublicRoutes({ db, config, federation }) {
     const claims = await federation.verifyAssertion(input.token);
     if (!bySubject(`${claims.issuer}:${claims.subject}`)) throw tooMany();
 
-    // An assertion works once. It is recorded only after its signature held, so strangers cannot fill the table.
+    // An assertion works once. It is refused if already spent, and spent only when it actually logs someone in
+    // or links an account: a 409 asking for the password does not use it up, so the caller may resend the same
+    // token together with the password (as Healthify's documentation says).
     const nowSeconds = Math.floor(Date.now() / 1000);
     db.prepare('DELETE FROM federation_jti WHERE expires_at < ?').run(nowSeconds);
     const key = `${claims.issuer}:${claims.jti}`;
-    if (db.prepare('SELECT 1 FROM federation_jti WHERE jti = ?').get(key)) {
-      throw new HttpError(401, 'TOKEN_REPLAYED', 'Token jaminan ini sudah pernah dipakai.');
-    }
-    db.prepare('INSERT INTO federation_jti (jti, expires_at) VALUES (?, ?)').run(
-      key,
-      Math.max(claims.exp, nowSeconds) + JTI_KEEP_SECONDS,
-    );
+    const replayed = () => new HttpError(401, 'TOKEN_REPLAYED', 'Token jaminan ini sudah pernah dipakai.');
+    if (db.prepare('SELECT 1 FROM federation_jti WHERE jti = ?').get(key)) throw replayed();
+    const spend = () => {
+      const done = db
+        .prepare('INSERT OR IGNORE INTO federation_jti (jti, expires_at) VALUES (?, ?)')
+        .run(key, Math.max(claims.exp, nowSeconds) + JTI_KEEP_SECONDS);
+      if (done.changes === 0) throw replayed(); // someone used it while we were checking the password
+    };
 
     let created = false;
     let user;
     const link = findLink.get(claims.issuer, claims.subject);
     if (link) {
+      spend();
       user = findUser.get(link.user_id);
     } else {
       // Hashed before looking at the database: no `await` between the check and the insert below.
@@ -101,6 +105,7 @@ export function federationPublicRoutes({ db, config, federation }) {
       if (!local) {
         // Nobody here has this email: a new account, with no password and an unverified email.
         const id = randomUUID();
+        spend();
         transaction(db, () => {
           db.prepare(
             `INSERT INTO users (id, email, password_hash, role, display_name, created_at, has_password)
@@ -128,6 +133,7 @@ export function federationPublicRoutes({ db, config, federation }) {
             throw unauthorized('Kata sandi salah.');
           }
         }
+        spend();
         addLink.run(local.id, claims.issuer, claims.subject, new Date().toISOString());
         user = local;
       }

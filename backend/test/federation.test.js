@@ -221,6 +221,23 @@ test('otherwise the password of the existing account is asked for once', async (
   server.close();
 });
 
+test('asking for the password does not spend the token: the same one can be resent with the password', async () => {
+  const server = await start();
+  const { id } = await server.newUser();
+  const email = server.db.prepare('SELECT email FROM users WHERE id = ?').get(id).email;
+  const token = assertion({ email, email_verified: true });
+
+  assert.equal(code(await exchange(server, token)), 'LINK_REQUIRES_PASSWORD');
+  const wrong = await exchange(server, token, { password: 'Wrongpass999' });
+  assert.equal(wrong.status, 401); // wrong password, and the token is still not spent
+  assert.equal(code(wrong), 'UNAUTHORIZED');
+  const ok = await exchange(server, token, { password: 'Password123' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.user.id, id);
+  assert.equal(code(await exchange(server, token, { password: 'Password123' })), 'TOKEN_REPLAYED');
+  server.close();
+});
+
 test('one account cannot be tied to two different people of the same app', async () => {
   const server = await start();
   const { id } = await server.newUser();

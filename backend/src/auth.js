@@ -11,7 +11,7 @@ export const hashPassword = (password) => bcrypt.hash(password, BCRYPT_COST);
 export const verifyPassword = (password, hash) => bcrypt.compare(password, hash);
 
 export function signToken(config, user) {
-  return jwt.sign({ role: user.role }, config.jwtSecret, {
+  return jwt.sign({ role: user.role, ver: user.token_version }, config.jwtSecret, {
     subject: user.id,
     expiresIn: config.jwtExpiresIn,
   });
@@ -19,10 +19,11 @@ export function signToken(config, user) {
 
 /**
  * Requires `Authorization: Bearer <jwt>` and puts `{ id, role }` on `req.user` (FR-01, FR-02).
- * The token of a deleted account is refused, even before it expires (FR-06).
+ * The token of a deleted account is refused, even before it expires (FR-06), and so is one from
+ * before the password was last changed or reset.
  */
 export function requireAuth(config, db) {
-  const exists = db.prepare('SELECT 1 FROM users WHERE id = ?');
+  const find = db.prepare('SELECT token_version FROM users WHERE id = ?');
   return (req, _res, next) => {
     const header = req.get('authorization') ?? '';
     const [scheme, token] = header.split(' ');
@@ -33,7 +34,12 @@ export function requireAuth(config, db) {
     } catch {
       return next(unauthorized('Token tidak valid atau sudah kedaluwarsa.'));
     }
-    if (!exists.get(payload.sub)) return next(unauthorized('Akun ini sudah dihapus.'));
+    const user = find.get(payload.sub);
+    if (!user) return next(unauthorized('Akun ini sudah dihapus.'));
+    // A token from before this field existed counts as version 0.
+    if ((payload.ver ?? 0) !== user.token_version) {
+      return next(unauthorized('Kata sandi sudah diganti. Masuk lagi.'));
+    }
     req.user = { id: payload.sub, role: payload.role };
     return next();
   };

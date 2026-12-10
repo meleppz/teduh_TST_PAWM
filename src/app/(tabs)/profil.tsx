@@ -177,6 +177,17 @@ export default function ProfilScreen() {
         ) : null}
 
         {signedIn ? (
+          <RowCard
+            icon="lock"
+            tone="blueSoft"
+            title="Ganti kata sandi"
+            subtitle="Ponsel lain akan diminta masuk lagi"
+            trailing="arrow-right"
+            onPress={() => router.push('/sandi')}
+          />
+        ) : null}
+
+        {signedIn ? (
           <Button variant="outline" label="Keluar" onPress={confirmSignOut} />
         ) : (
           <Button variant="outline" label="Masuk atau daftar" onPress={() => void leaveGuest()} />

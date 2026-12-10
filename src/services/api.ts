@@ -174,6 +174,14 @@ export function createApiClient(baseUrl: string, { timeoutMs = 10_000 }: { timeo
     register: (email: string, password: string, displayName: string) =>
       request<AuthResponse>('/auth/register', { method: 'POST', body: { email, password, displayName } }),
 
+    /** Mails a link to set a new password. Always answers 202, so it reveals nothing. */
+    forgotPassword: (email: string) =>
+      request<{ message: string }>('/auth/password/forgot', { method: 'POST', body: { email } }),
+
+    /** Ends every other login of this account; the answer carries the new token for this phone. */
+    changePassword: (token: string, currentPassword: string, newPassword: string) =>
+      request<AuthResponse>('/me/password', { method: 'PUT', token, body: { currentPassword, newPassword } }),
+
     /** No login: the answer is the same for everyone in that city. */
     weather: (city: string) => request<Forecast>(`/weather?city=${encodeURIComponent(city)}`),
 

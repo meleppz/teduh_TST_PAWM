@@ -15,7 +15,19 @@ const SCHEMA = `
     -- Set when the user opens the link sent to their email. NULL = not verified.
     email_verified_at TEXT,
     -- 0 for an account that was born through the shared login and has no password yet.
-    has_password INTEGER NOT NULL DEFAULT 1
+    has_password INTEGER NOT NULL DEFAULT 1,
+    -- Goes up when the password is changed or reset, which ends every older login.
+    token_version INTEGER NOT NULL DEFAULT 0
+  );
+
+  -- One-time links to set a new password. Only a hash of the token is stored.
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
   );
 
   -- One-time links that prove an email address is the user's. Only a hash of the token is stored.
@@ -155,6 +167,9 @@ function addMissingColumns(db) {
   }
   if (!userColumns.some((column) => column.name === 'has_password')) {
     db.exec('ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!userColumns.some((column) => column.name === 'token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
   }
 }
 

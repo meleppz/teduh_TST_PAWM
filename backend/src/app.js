@@ -18,6 +18,7 @@ import { federationAuthedRoutes, federationPublicRoutes } from './routes/federat
 import { copingRoutes } from './routes/coping.js';
 import { meRoutes } from './routes/me.js';
 import { moodRoutes } from './routes/mood.js';
+import { passwordChangeRoutes, passwordResetRoutes } from './routes/password.js';
 import { partnerRoutes } from './routes/partner.js';
 import { sleepCityRoutes } from './routes/sleepCity.js';
 import { weatherRoutes } from './routes/weather.js';
@@ -93,6 +94,7 @@ export function createApp({
   api.use(federationPublicRoutes(ctx));
   api.use(emailVerificationRoutes(ctx));
   api.use(authRoutes(ctx));
+  api.use(passwordResetRoutes(ctx));
   api.use(weatherRoutes(ctx));
   api.use(sleepCityRoutes(ctx));
 
@@ -102,6 +104,7 @@ export function createApp({
   authed.use(federationAuthedRoutes(ctx));
   authed.use(emailVerificationAuthedRoutes(ctx));
   authed.use(meRoutes(ctx));
+  authed.use(passwordChangeRoutes(ctx));
   authed.use(moodRoutes(ctx));
   authed.use(who5Routes(ctx));
   authed.use(copingRoutes(ctx));

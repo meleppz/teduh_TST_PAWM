@@ -161,7 +161,13 @@ export function AuthForm({ mode }: Props) {
               onSubmitEditing={submit}
             />
 
-            {mode === 'register' ? <PasswordChecklist password={password} /> : null}
+            {mode === 'register' ? (
+              <PasswordChecklist password={password} />
+            ) : (
+              <Pressable accessibilityRole="link" onPress={() => router.push('/lupa')} hitSlop={8} style={styles.forgot}>
+                <Text style={styles.link}>Lupa kata sandi?</Text>
+              </Pressable>
+            )}
 
             <Text style={Type.caption}>
               {mode === 'register' ? 'Setelah daftar' : 'Setelah masuk'}, check-in, hasil WHO-5, dan
@@ -222,5 +228,6 @@ const styles = StyleSheet.create({
   ruleMet: { ...Type.captionBold, color: Palette.primary },
   switchRow: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   link: { ...Type.bodyBold, color: Palette.primary },
+  forgot: { alignSelf: 'flex-end', marginTop: -4 },
   guest: { gap: 8, padding: 18 },
 });

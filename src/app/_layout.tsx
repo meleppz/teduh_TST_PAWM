@@ -84,10 +84,12 @@ function Navigator() {
         <Stack.Screen name="obat" />
         <Stack.Screen name="kota" />
         <Stack.Screen name="tema" />
+        <Stack.Screen name="sandi" />
       </Stack.Protected>
       <Stack.Protected guard={onboarded && signedOut}>
         <Stack.Screen name="masuk" />
         <Stack.Screen name="daftar" />
+        <Stack.Screen name="lupa" />
       </Stack.Protected>
     </Stack>
   );

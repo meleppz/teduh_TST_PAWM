@@ -30,7 +30,7 @@ export function requireAuth(config, db) {
     if (scheme?.toLowerCase() !== 'bearer' || !token) return next(unauthorized());
     let payload;
     try {
-      payload = jwt.verify(token, config.jwtSecret);
+      payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     } catch {
       return next(unauthorized('Token tidak valid atau sudah kedaluwarsa.'));
     }

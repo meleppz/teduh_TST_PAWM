@@ -254,21 +254,13 @@ test('one account cannot be tied to two different people of the same app', async
   server.close();
 });
 
-test('an account made only by the shared login is replaced by a real sign-up with that email', async () => {
+test('an empty account made only by the shared login is replaced by a real sign-up with that email', async () => {
   const server = await start();
   const made = await exchange(server, assertion());
   const old = made.body.user.id;
-  server.db.prepare('INSERT INTO mood_entries (user_id, mood, day, created_at, updated_at) VALUES (?, 3, ?, ?, ?)').run(
-    old,
-    '2026-12-01',
-    new Date().toISOString(),
-    new Date().toISOString(),
-  );
-
   const signup = await server.call('POST', '/auth/register', { body: { email: 'shared@teduh.test', password: 'Password123' } });
   assert.equal(signup.status, 201);
   assert.notEqual(signup.body.user.id, old);
-  assert.equal(server.db.prepare('SELECT COUNT(*) AS n FROM mood_entries WHERE user_id = ?').get(old).n, 0);
   assert.equal(server.db.prepare('SELECT COUNT(*) AS n FROM federation_links').get().n, 0);
 
   // But an account somebody really owns cannot be taken that way.

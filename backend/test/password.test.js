@@ -90,3 +90,31 @@ test('changing the password needs the current one and returns a new login', asyn
   assert.equal((await login(NEW)).status, 200);
   server.close();
 });
+
+test('signing up cannot erase a shared-login account that already holds records', async () => {
+  const server = await startServer();
+  const insertShared = (id, email) =>
+    server.db
+      .prepare(
+        `INSERT INTO users (id, email, password_hash, role, display_name, created_at, has_password)
+         VALUES (?, ?, 'x', 'user', '', ?, 0)`,
+      )
+      .run(id, email, new Date().toISOString());
+  const register = (email) => server.call('POST', '/auth/register', { body: { email, password: OLD } });
+
+  insertShared('with-data', 'isi@teduh.test');
+  server.db
+    .prepare(
+      `INSERT INTO mood_entries (user_id, mood, energy, emotions, contexts, day, created_at, updated_at)
+       VALUES ('with-data', 3, 3, '[]', '[]', '2026-12-09', '2026-12-09T00:00:00.000Z', '2026-12-09T00:00:00.000Z')`,
+    )
+    .run();
+  const refused = await register('isi@teduh.test');
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error.code, 'EMAIL_TAKEN');
+  assert.equal(server.db.prepare('SELECT COUNT(*) AS n FROM mood_entries').get().n, 1);
+
+  insertShared('empty', 'kosong@teduh.test');
+  assert.equal((await register('kosong@teduh.test')).status, 201);
+  server.close();
+});

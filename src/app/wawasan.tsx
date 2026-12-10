@@ -6,22 +6,16 @@ import { Button } from '@/components/Button';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { CitySleepCard } from '@/components/CitySleepCard';
 import { InfoCard } from '@/components/InfoCard';
+import { InsightCard } from '@/components/InsightCard';
 import { StackHeader } from '@/components/ScreenHeader';
-import { SleepCard } from '@/components/SleepCard';
-import { WeatherCard } from '@/components/WeatherCard';
+import { SleepCard, SleepCardView, useSleepContent } from '@/components/SleepCard';
+import { useWeather, WeatherCard, WeatherCardView } from '@/components/WeatherCard';
 import { Card } from '@/components/ui/Card';
 import { Hero, layout, Loading } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
-import { Type, type Tone } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { loadInsights, type InsightState } from '@/services/insightService';
 import { formatDayRange, parseDay } from '@/utils/date';
-
-/** Good news is soft yellow, a heavier pattern is yellow, anything else is blue. */
-function toneOf(key: string): Tone {
-  if (key.startsWith('lighter-')) return 'yellowSoft';
-  if (key.startsWith('heavier-')) return 'yellow';
-  return 'blue';
-}
 
 /** Patterns from the user's own check-ins, shown after 14 of them (FR-22 to FR-24). */
 export default function InsightsScreen() {
@@ -73,15 +67,22 @@ function Locked({ count, needed }: { count: number; needed: number }) {
         </Text>
       </Card>
       <Button label="Check-in hari ini" onPress={() => router.push('/checkin')} />
-      {/* Sleep is compared per day, so it does not have to wait for the 14 check-ins. */}
+      {/* Sleep is compared per day and the weather is not compared at all, so neither waits for the
+          14 check-ins. */}
       <SleepCard />
       <CitySleepCard />
+      <WeatherCard />
     </ScrollView>
   );
 }
 
 function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> }) {
   const range = formatDayRange(parseDay(state.firstDay), parseDay(state.lastDay));
+  const sleep = useSleepContent();
+  const weather = useWeather();
+  // Cards that still need setting up go under their own heading, below what is already telling something.
+  const sleepSetup = !!sleep.unlinked;
+  const weatherSetup = weather?.status === 'off';
 
   return (
     <ScrollView contentContainerStyle={layout.content}>
@@ -98,15 +99,22 @@ function Ready({ state }: { state: Extract<InsightState, { status: 'ready' }> })
           body="Terus catat konteks di check-in-mu. Pola akan terlihat seiring waktu."
         />
       ) : (
-        state.cards.map((card) => (
-          <InfoCard key={card.key} tone={toneOf(card.key)} title={card.title} body={card.body} />
-        ))
+        state.cards.map((card) => <InsightCard key={card.key} insight={card} />)
       )}
 
       {/* Sleep comes from TidurKu, weather from Healthify. Weather is not compared with mood. */}
-      <SleepCard />
+      {sleepSetup ? null : <SleepCardView content={sleep} />}
       <CitySleepCard />
-      <WeatherCard />
+      {weatherSetup ? null : <WeatherCardView state={weather} />}
+      {sleepSetup || weatherSetup ? (
+        <>
+          <Text accessibilityRole="header" style={layout.section}>
+            Lengkapi wawasanmu
+          </Text>
+          {sleepSetup ? <SleepCardView content={sleep} /> : null}
+          {weatherSetup ? <WeatherCardView state={weather} /> : null}
+        </>
+      ) : null}
       <Text style={[Type.caption, layout.centerText]}>Ini pola yang teramati, bukan diagnosis.</Text>
     </ScrollView>
   );

@@ -1,5 +1,4 @@
 import { INSIGHT_NEGATIVE, INSIGHT_POSITIVE } from '@/data/labels';
-import { formatAverage, formatPoints } from '@/utils/format';
 
 import { getDb } from './db';
 
@@ -11,7 +10,22 @@ const MIN_PER_CONTEXT = 3;
 /** Smallest difference from the overall average worth mentioning. */
 const MIN_DIFFERENCE = 0.3;
 
-export type InsightCard = { key: string; title: string; body: string };
+/** Rounded to the one decimal that is shown. */
+const tenth = (value: number) => Math.round(value * 10) / 10;
+
+export type InsightCard = {
+  key: string;
+  /** Lighter or heavier than usual in one context, or what the coping sessions did. */
+  kind: 'lighter' | 'heavier' | 'coping';
+  /** The context's name, or "Coping". */
+  topic: string;
+  count: string;
+  title: string;
+  /** Mood points of difference, from the same one-decimal values the bars show. */
+  delta: number;
+  bars: { label: string; value: number }[];
+  footnote: string;
+};
 
 export type InsightState =
   | { status: 'locked'; count: number; needed: number }
@@ -53,40 +67,49 @@ export async function loadInsights(): Promise<InsightState> {
     });
 
   const cards: InsightCard[] = [];
+  const contextCard = (kind: 'lighter' | 'heavier', stat: (typeof stats)[number], title: string): InsightCard => ({
+    key: `${kind}-${stat.context}`,
+    kind,
+    topic: stat.context,
+    count: `${stat.n} check-in`,
+    title,
+    delta: tenth(stat.average) - tenth(overall),
+    bars: [
+      { label: 'Konteks ini', value: tenth(stat.average) },
+      { label: 'Rata-rata', value: tenth(overall) },
+    ],
+    footnote: 'Ini pengamatan, bukan penyebab.',
+  });
 
   const best = [...stats].sort((a, b) => b.difference - a.difference)[0];
   if (best && best.difference >= MIN_DIFFERENCE) {
-    cards.push({
-      key: `lighter-${best.context}`,
-      title: INSIGHT_POSITIVE[best.context] ?? `Lebih ringan saat ${best.context.toLowerCase()}`,
-      body: `Pada ${best.n} check-in dengan konteks ${best.context}, rata-rata mood-mu ${formatAverage(best.average)}; keseluruhan ${formatAverage(overall)}.`,
-    });
+    const title = INSIGHT_POSITIVE[best.context] ?? `Lebih ringan saat ${best.context.toLowerCase()}`;
+    cards.push(contextCard('lighter', best, title));
   }
 
   const hardest = [...stats].sort((a, b) => a.difference - b.difference)[0];
   if (hardest && hardest.difference <= -MIN_DIFFERENCE) {
-    cards.push({
-      key: `heavier-${hardest.context}`,
-      title: INSIGHT_NEGATIVE[hardest.context] ?? `Saat ${hardest.context.toLowerCase()} terasa berat`,
-      body: `Pada ${hardest.n} check-in dengan konteks ${hardest.context}, rata-rata mood-mu ${formatAverage(hardest.average)}. Ini pengamatan, bukan penyebab.`,
-    });
+    const title = INSIGHT_NEGATIVE[hardest.context] ?? `Saat ${hardest.context.toLowerCase()} terasa berat`;
+    cards.push(contextCard('heavier', hardest, title));
   }
 
-  const coping = await db.getFirstAsync<{ total: number; gain: number | null }>(
-    `SELECT COUNT(*) AS total, AVG(mood_after - mood_before) AS gain
+  const coping = await db.getFirstAsync<{ total: number; before: number | null; after: number | null }>(
+    `SELECT COUNT(*) AS total, AVG(mood_before) AS before, AVG(mood_after) AS after
        FROM coping_sessions WHERE completed = 1 AND mood_after IS NOT NULL`,
   );
-  if (coping && coping.total >= 2 && coping.gain !== null) {
-    const change =
-      coping.gain > 0
-        ? `naik ${formatPoints(coping.gain)} poin`
-        : coping.gain < 0
-          ? `turun ${formatPoints(-coping.gain)} poin`
-          : 'tetap sama';
+  if (coping && coping.total >= 2 && coping.before !== null && coping.after !== null) {
     cards.push({
       key: 'coping',
+      kind: 'coping',
+      topic: 'Coping',
+      count: `${coping.total} sesi`,
       title: 'Jeda yang kamu pilih',
-      body: `Di ${coping.total} sesi, mood sesudahnya rata-rata ${change}. Pengalamanmu bisa berbeda tiap hari.`,
+      delta: tenth(coping.after) - tenth(coping.before),
+      bars: [
+        { label: 'Sesudah', value: tenth(coping.after) },
+        { label: 'Sebelum', value: tenth(coping.before) },
+      ],
+      footnote: 'Pengalamanmu bisa berbeda tiap hari.',
     });
   }
 

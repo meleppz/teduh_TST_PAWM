@@ -26,13 +26,13 @@ const CLOUD = 38;
 /** Height of a cloud's centre: the lighter the day, the higher it floats. */
 const yOf = (mood: number) => 20 + (5 - mood) * 34;
 
-/** The last seven days as clouds in a sky. */
-export function WeekSky({ now, averages, fillable }: Props) {
+/** Seven days ending at `end` (today when not given) as clouds in a sky. */
+export function WeekSky({ now, averages, fillable, end = now }: Props & { end?: Date }) {
   const [width, setWidth] = useState(320);
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
   const column = width / 7;
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(now, i - 6)).map((date, index) => ({
+  const days = Array.from({ length: 7 }, (_, i) => addDays(end, i - 6)).map((date, index) => ({
     date,
     day: localDay(date),
     x: column * index + column / 2,
@@ -91,22 +91,15 @@ export function WeekSky({ now, averages, fillable }: Props) {
   );
 }
 
-/** The current month as a calendar of clouds, reaching back far enough to fill in missed days. */
-export function MonthSky({ now, averages, fillable }: Props) {
-  const first = new Date(now.getFullYear(), now.getMonth(), 1);
-  const length = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  // The oldest day that can still be filled in may belong to the previous month.
-  const oldest = [...fillable].sort()[0];
-  const before: Date[] = [];
-  for (let date = addDays(first, -1); oldest && localDay(date) >= oldest; date = addDays(date, -1)) {
-    before.unshift(date);
-  }
+/** A month as a calendar of clouds: the one `month` falls in (this month when not given). */
+export function MonthSky({ now, averages, fillable, month = now }: Props & { month?: Date }) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   // Weeks start on Monday.
-  const blanks = ((before[0] ?? first).getDay() + 6) % 7;
+  const blanks = (first.getDay() + 6) % 7;
   const cells = [
     ...Array.from({ length: blanks }, () => null),
-    ...before,
-    ...Array.from({ length }, (_, i) => new Date(now.getFullYear(), now.getMonth(), i + 1)),
+    ...Array.from({ length }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1)),
   ];
 
   return (

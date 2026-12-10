@@ -31,7 +31,7 @@ type State =
       backupOn: boolean;
       /** The city counted in anonymous city statistics, or null (not sharing). */
       statCity: string | null;
-      /** The city chosen for the weather card: the one the switch would share. */
+      /** The city found for the weather card: the one the switch would share. */
       weatherCity: string | null;
       /** The other apps this account is logged in to automatically (shared account). */
       apps: { app: FederationApp; enabled: boolean }[];
@@ -156,9 +156,9 @@ export default function ShareScreen() {
       return;
     }
     if (!ready.weatherCity) {
-      Alert.alert('Pilih kota dulu', 'Pilih kotamu di halaman cuaca, lalu nyalakan lagi pilihan ini.', [
+      Alert.alert('Butuh lokasi', 'Izinkan lokasi supaya kotamu diketahui, lalu nyalakan lagi pilihan ini.', [
         { text: 'Batal', style: 'cancel' },
-        { text: 'Pilih kota', onPress: () => router.push('/kota') },
+        { text: 'Atur lokasi', onPress: () => router.push('/kota') },
       ]);
       return;
     }

@@ -7,7 +7,8 @@ import { getSetting, setSetting } from './settingsService';
 
 /**
  * Optional backup of check-ins, WHO-5 results and coping sessions to the Teduh server (FR-14).
- * It is off until the signed-in user turns it on, and it never touches the journal.
+ * Signing in or registering turns it on, unless it was turned off on this phone before. It never
+ * touches the journal.
  *
  * Everything is saved on the phone first, so the app works offline. The backup only catches up:
  * - `sync_map` remembers what was already sent, so nothing is sent twice;
@@ -46,6 +47,22 @@ export function setSyncToken(next: string | null): void {
 }
 
 export const isSyncEnabled = (): Promise<boolean> => getSetting<boolean>(ENABLED_KEY, false);
+
+/**
+ * Called on sign-in and registration: the backup is on unless it was turned off on this phone. Only
+ * the setting changes here; the run starts once the token is set.
+ */
+export async function enableSyncUnlessTurnedOff(): Promise<void> {
+  if ((await getSetting<boolean | null>(ENABLED_KEY, null)) === null) await setSetting(ENABLED_KEY, true);
+}
+
+const restoreListeners = new Set<() => void>();
+
+/** Calls back after a run brought new data from the server. Returns the unsubscribe function. */
+export function onRestored(listener: () => void): () => void {
+  restoreListeners.add(listener);
+  return () => void restoreListeners.delete(listener);
+}
 
 /** Turning it on first brings back what the server has, then sends what the phone has. */
 export async function setSyncEnabled(enabled: boolean): Promise<SyncResult | null> {
@@ -249,8 +266,23 @@ async function restoreFromServer(db: Db, t: string): Promise<number> {
     const deleted = await db.getAllAsync<{ server_id: number }>("SELECT server_id FROM sync_deletes WHERE kind = 'mood'");
     for (const row of deleted) have.add(row.server_id);
     const missing = moods.filter((entry) => !have.has(entry.id));
+    let added = 0;
     await db.withTransactionAsync(async () => {
       for (const entry of missing) {
+        // Already on the phone but not marked as sent, because the reply got lost: link, don't copy.
+        const local = await db.getFirstAsync<MoodRow>('SELECT * FROM mood_entries WHERE created_at = ?', entry.createdAt);
+        if (local) {
+          await markSent(db, 'mood', local.id, entry.id);
+          // Changed on the phone since then: send that change.
+          const same =
+            JSON.stringify(moodBody(local)) ===
+            JSON.stringify({ mood: entry.mood, energy: entry.energy, emotions: entry.emotions, contexts: entry.contexts });
+          if (!same) {
+            await db.runAsync("UPDATE sync_map SET dirty = 1 WHERE kind = 'mood' AND local_id = ?", local.id);
+          }
+          continue;
+        }
+        added += 1;
         const result = await db.runAsync(
           `INSERT INTO mood_entries (mood, energy, emotions, contexts, day, created_at, entered_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -265,15 +297,29 @@ async function restoreFromServer(db: Db, t: string): Promise<number> {
         await markSent(db, 'mood', result.lastInsertRowId, entry.id);
       }
     });
-    restored += missing.length;
+    restored += added;
   }
 
   const assessments = await attempt(() => api.listAssessments(t));
   if (assessments !== SKIP) {
     const have = await known('who5');
     const missing = assessments.filter((item) => !have.has(item.id));
+    let added = 0;
     await db.withTransactionAsync(async () => {
       for (const item of missing) {
+        // The server stamps its own time, so a result sent from here is recognised by score and day.
+        const unsent = await db.getAllAsync<{ id: number; created_at: string }>(
+          `SELECT w.id, w.created_at FROM wellbeing_assessments w
+             LEFT JOIN sync_map s ON s.kind = 'who5' AND s.local_id = w.id
+            WHERE s.local_id IS NULL AND w.score = ?`,
+          item.score,
+        );
+        const local = unsent.find((row) => Math.abs(Date.parse(row.created_at) - Date.parse(item.createdAt)) < 86_400_000);
+        if (local) {
+          await markSent(db, 'who5', local.id, item.id);
+          continue;
+        }
+        added += 1;
         // The server keeps the score but does not send the answers back.
         const result = await db.runAsync(
           'INSERT INTO wellbeing_assessments (score, answers, created_at) VALUES (?, ?, ?)',
@@ -284,7 +330,7 @@ async function restoreFromServer(db: Db, t: string): Promise<number> {
         await markSent(db, 'who5', result.lastInsertRowId, item.id);
       }
     });
-    restored += missing.length;
+    restored += added;
   }
 
   return restored;
@@ -297,7 +343,10 @@ async function run(options: { restore: boolean }): Promise<SyncResult> {
   try {
     if (!t || !(await isSyncEnabled())) return { ...result, status: 'disabled' };
     const db = await getDb();
-    if (options.restore) result.restored = await restoreFromServer(db, t);
+    if (options.restore) {
+      result.restored = await restoreFromServer(db, t);
+      if (result.restored > 0) restoreListeners.forEach((listener) => listener());
+    }
     result.pushed += await pushMoodDeletes(db, t);
     result.pushed += await pushMoodCreates(db, t);
     result.pushed += await pushMoodEdits(db, t);
@@ -327,13 +376,22 @@ export async function syncNow(options: { restore?: boolean } = {}): Promise<Sync
   return current;
 }
 
-/** Asks for a backup soon, without waiting for it. Many requests in a row become one run. */
-export function requestSync(delayMs = 1500): void {
+// Remembered until the run starts, so a later request without it does not drop it.
+let restoreWanted = false;
+
+/**
+ * Asks for a backup soon, without waiting for it. Many requests in a row become one run. Pass
+ * `restore` to also bring back what the server has.
+ */
+export function requestSync(delayMs = 1500, { restore = false } = {}): void {
   if (!token) return;
+  restoreWanted = restoreWanted || restore;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
-    void syncNow();
+    const wanted = restoreWanted;
+    restoreWanted = false;
+    void syncNow({ restore: wanted });
   }, delayMs);
 }
 

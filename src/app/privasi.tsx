@@ -22,8 +22,8 @@ export default function PrivacyScreen() {
         <Hero title={'Ceritamu tetap\npunya kamu.'} mascot="lock" width={116} />
         <InfoCard
           tone="blue"
-          title="Tersimpan di ponselmu"
-          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Tidak ada yang dikirim ke server Teduh kecuali kamu menyalakan “Cadangkan ke server” di Profil. Jurnal tidak pernah dikirim. Kalau kamu menautkan TidurKu, ponsel ini mengambil data tidurmu langsung dari layanan mereka. Begitu juga daftar obat kalau kamu menautkan Healthify. Kalau kamu memilih kota untuk cuaca, hanya nama kota itu yang dikirim ke server Teduh, yang memakainya untuk mengambil cuaca dari Healthify dan rata-rata tidur kota dari TidurKu. Kotamu baru dicatat di akunmu kalau kamu sendiri menyalakan “Ikut statistik kotamu”. Kalau kamu menyalakan “Masuk otomatis”, Teduh memberi Healthify atau TidurKu bukti singkat berisi emailmu dan namamu supaya kamu tidak perlu masuk lagi. Kata sandi tidak pernah dikirim, dan pilihan ini bisa dimatikan kapan saja."
+          title="Di mana datamu disimpan"
+          body="Mood, jurnal, dan hasil WHO-5 disimpan di ponsel ini. Kalau kamu daftar atau masuk akun, “Cadangkan ke server” langsung menyala: check-in mood, hasil dan jawaban WHO-5, serta riwayat coping dikirim ke server Teduh. Kamu bisa mematikannya di Profil. Tanpa akun, tidak ada catatan yang dicadangkan. Jurnal tidak pernah dikirim. Kalau kamu menautkan TidurKu, ponsel ini mengambil data tidurmu langsung dari layanan mereka. Begitu juga daftar obat kalau kamu menautkan Healthify. Kalau kamu memilih kota untuk cuaca, hanya nama kota itu yang dikirim ke server Teduh, yang memakainya untuk mengambil cuaca dari Healthify dan rata-rata tidur kota dari TidurKu. Kotamu baru dicatat di akunmu kalau kamu sendiri menyalakan “Ikut statistik kotamu”. Kalau kamu menyalakan “Masuk otomatis”, Teduh memberi Healthify atau TidurKu bukti singkat berisi emailmu dan namamu supaya kamu tidak perlu masuk lagi. Kata sandi tidak pernah dikirim, dan pilihan ini bisa dimatikan kapan saja."
         />
         <InfoCard
           tone="yellow"

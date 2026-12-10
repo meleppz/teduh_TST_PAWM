@@ -163,6 +163,12 @@ export function AuthForm({ mode }: Props) {
 
             {mode === 'register' ? <PasswordChecklist password={password} /> : null}
 
+            <Text style={Type.caption}>
+              {mode === 'register' ? 'Setelah daftar' : 'Setelah masuk'}, check-in, hasil WHO-5, dan
+              riwayat coping otomatis dicadangkan ke server Teduh, termasuk yang kamu catat tanpa akun.
+              Jurnal tidak pernah dikirim. Cadangan bisa dimatikan di Profil.
+            </Text>
+
             <Button label={submitting ? 'Memproses…' : copy.action} onPress={submit} disabled={submitting} />
           </Card>
 

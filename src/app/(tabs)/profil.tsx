@@ -169,7 +169,7 @@ export default function ProfilScreen() {
             icon="lock"
             tone="blueSoft"
             title="Cadangkan ke server"
-            subtitle={backupOn ? 'Aktif · Jurnal tidak ikut dikirim' : 'Nonaktif · Datamu hanya di ponsel'}
+            subtitle={backupOn ? 'Aktif · Jurnal tidak ikut dikirim' : 'Nonaktif · Catatan baru hanya di ponsel'}
             role="switch"
             checked={backupOn}
             onPress={toggleBackup}

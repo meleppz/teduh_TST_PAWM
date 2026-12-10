@@ -19,7 +19,7 @@ export type MoodEntry = {
 };
 
 /** How many days back a missed check-in can still be filled in (the server uses the same number). */
-export const BACKFILL_DAYS = 7;
+export const BACKFILL_DAYS = 14;
 
 /** The days before today that can still be filled in, newest first. */
 export function backfillDays(now: Date = new Date()): string[] {

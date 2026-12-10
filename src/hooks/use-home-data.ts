@@ -15,6 +15,8 @@ import {
 import { isWho5Due } from '@/services/who5Service';
 import { addDays, localDay } from '@/utils/date';
 
+import { useRestoreTick } from './use-restore-tick';
+
 export type HomeData = {
   loading: boolean;
   todayEntry: MoodEntry | null;
@@ -51,9 +53,12 @@ async function suggestTechnique(): Promise<CopingTechnique> {
 export function useHomeData(): HomeData {
   const [data, setData] = useState<HomeData>(INITIAL);
 
+  const restored = useRestoreTick();
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      void restored; // new data arrived from the server: load again
       (async () => {
         try {
           const now = new Date();
@@ -78,7 +83,7 @@ export function useHomeData(): HomeData {
       return () => {
         active = false;
       };
-    }, []),
+    }, [restored]),
   );
 
   return data;

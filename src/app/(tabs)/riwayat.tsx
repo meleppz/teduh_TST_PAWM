@@ -99,7 +99,7 @@ function MoodCard({ now, range, averages }: { now: Date; range: Range; averages:
     range === 'week' ? addDays(now, -6) : new Date(now.getFullYear(), now.getMonth(), 1);
   const shown = Object.entries(averages).filter(([day]) => day >= localDay(from) && day <= localDay(now));
   const average = shown.length ? shown.reduce((sum, [, value]) => sum + value, 0) / shown.length : null;
-  const missed = backfillDays(now).some((day) => day >= localDay(from) && averages[day] === undefined);
+  const missed = [...fillable].some((day) => averages[day] === undefined);
 
   return (
     <Card style={styles.sky}>
@@ -119,7 +119,9 @@ function MoodCard({ now, range, averages }: { now: Date; range: Range; averages:
       )}
       {missed ? (
         <Text style={[Type.soft, layout.centerText]}>
-          {`Awan bertanda + bisa kamu isi, sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}
+          {range === 'week'
+            ? `Hari terlewat bisa diisi sampai ${BACKFILL_DAYS} hari ke belakang lewat tampilan Bulan.`
+            : `Awan bertanda + bisa kamu isi, sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}
         </Text>
       ) : null}
     </Card>

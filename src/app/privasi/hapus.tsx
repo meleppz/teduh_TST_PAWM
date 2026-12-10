@@ -34,7 +34,7 @@ export default function DeleteAllDataScreen() {
     if (deleting) return;
     setDeleting(true);
     try {
-      await clearAllData();
+      await clearAllData(signedIn);
       router.replace('/privasi/terhapus');
     } catch (error) {
       console.warn('Gagal menghapus data', error);
@@ -66,8 +66,9 @@ export default function DeleteAllDataScreen() {
       {signedIn ? (
         <Text style={[Type.body, layout.centerText]}>
           Akun Teduh-mu (email dan kata sandi) tersimpan di server dan nggak ikut terhapus, kecuali
-          kamu memilih menghapusnya juga. Kalau kamu pernah menyalakan cadangan, salinannya di
-          server juga baru terhapus bersama akunmu.
+          kamu memilih menghapusnya juga. Salinan cadangan di server juga baru terhapus bersama
+          akunmu. Kalau cuma menghapus di ponsel, cadangan ikut dimatikan supaya datanya
+          tidak kembali sendiri.
         </Text>
       ) : null}
       <Button label="Batal, tetap simpan" onPress={() => router.back()} />

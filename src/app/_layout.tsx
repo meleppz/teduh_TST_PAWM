@@ -56,10 +56,12 @@ function Navigator() {
         headerShown: false,
         contentStyle: { backgroundColor: Palette.background },
       }}>
-      <Stack.Protected guard={!onboarded}>
+      {/* The redirectTo values send people to the login. Without them the router picks the allowed route
+          with the shortest name, which is "lupa". */}
+      <Stack.Protected guard={!onboarded} redirectTo={signedOut ? '/masuk' : undefined}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={onboarded && !signedOut}>
+      <Stack.Protected guard={onboarded && !signedOut} redirectTo={onboarded ? '/masuk' : undefined}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="checkin" />
         <Stack.Screen name="checkin/[id]" />

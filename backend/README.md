@@ -177,7 +177,7 @@ npm install
 cp .env.example .env      # isi JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm run seed              # admin dan 5 akun uji; jalankan lagi untuk menyegarkan datanya
 npm run dev               # http://localhost:3000/api/docs
-npm test                  # 53 tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
+npm test                  # tes: auth, mood, WHO-5, coping, AI, API key, consent, rate limit
 npm run check:gemini      # uji API key Gemini dengan satu cerita rekaan
 ```
 

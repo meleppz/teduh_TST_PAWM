@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { InfoCard } from '@/components/InfoCard';
-import { Mascot } from '@/components/Mascot';
-import { describeCitySleep, loadCitySleep, type CitySleepState } from '@/services/citySleepService';
+import { DataCard } from '@/components/DataCard';
+import { getSleepInsightCopy, loadCitySleep, type CitySleepState } from '@/services/citySleepService';
+import { formatDayMonth, parseDay } from '@/utils/date';
 
 /** Sleep in the user's city. Nothing is shown until TidurKu has enough data for that city. */
 export function CitySleepCard() {
@@ -23,12 +23,17 @@ export function CitySleepCard() {
 
   if (!state || state.status === 'hidden') return null;
 
+  const { name, averageScore, sampleSize, date } = state.sleep;
+  const score = Math.round(averageScore);
+
   return (
-    <InfoCard
-      tone="blueSoft"
-      title={`Tidur di ${state.sleep.name}`}
-      body={`${describeCitySleep(state.sleep)}\nSumber: TidurKu.`}
-      art={<Mascot name="look" width={64} />}
+    <DataCard
+      icon="moon"
+      source={`TidurKu · ${name}`}
+      highlight={`Skor ${score}`}
+      {...getSleepInsightCopy(score, name)}
+      footnote={`Rata-rata ${sampleSize} pengguna TidurKu, ${formatDayMonth(parseDay(date.slice(0, 10)))}.`}
+      mascot="sleep"
     />
   );
 }

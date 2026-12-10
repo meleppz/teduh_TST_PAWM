@@ -1,7 +1,7 @@
 import type { Tabs } from 'expo-router';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
@@ -24,15 +24,35 @@ const GAP = 10;
 
 const bottomOffset = (inset: number) => Math.max(inset, 12);
 
-/** Height covered by the floating bar and help button; tab screens pad their content by this. */
-export function useTabSpace(): number {
+/** Tabs that show the help button at the end of their own content, so it never covers a card. */
+const HELP_IN_CONTENT = new Set(['riwayat']);
+
+/**
+ * Height covered by the floating bar and, unless the screen places it itself, the help button; tab
+ * screens pad their content by this.
+ */
+export function useTabSpace({ floatingHelp = true } = {}): number {
   const insets = useSafeAreaInsets();
-  return bottomOffset(insets.bottom) + BAR_HEIGHT + GAP + HELP_HEIGHT + 16;
+  return bottomOffset(insets.bottom) + BAR_HEIGHT + (floatingHelp ? GAP + HELP_HEIGHT : 0) + 16;
+}
+
+/** Opens the crisis help (FR-29). */
+export function HelpButton({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel="Butuh bantuan?"
+      onPress={() => router.push('/krisis')}
+      style={[styles.help, style]}>
+      <LineIcon name="help" size={18} />
+      <Text style={Type.bodyBold}>Butuh bantuan?</Text>
+    </Tap>
+  );
 }
 
 /**
  * A floating pill with the four tabs and check-in in the middle, and above it the crisis-help
- * button (FR-29), which is on every main screen.
+ * button (FR-29), which is on every main screen (see HELP_IN_CONTENT).
  */
 export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
@@ -65,14 +85,7 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   return (
     // Laid over the screen. "box-none" lets touches beside the pills reach the content underneath.
     <View style={[styles.container, { paddingBottom: bottomOffset(insets.bottom) }]}>
-      <Tap
-        accessibilityRole="button"
-        accessibilityLabel="Butuh bantuan?"
-        onPress={() => router.push('/krisis')}
-        style={styles.help}>
-        <LineIcon name="help" size={18} />
-        <Text style={Type.bodyBold}>Butuh bantuan?</Text>
-      </Tap>
+      {HELP_IN_CONTENT.has(state.routes[state.index].name) ? null : <HelpButton />}
 
       <View style={styles.bar}>
         {items.slice(0, 2)}

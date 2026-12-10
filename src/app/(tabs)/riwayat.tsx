@@ -1,19 +1,20 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { LineChart, type ChartPoint } from '@/components/charts/LineChart';
 import { MonthSky, WeekSky } from '@/components/charts/MoodSky';
+import { Icon } from '@/components/Icon';
 import { InfoCard } from '@/components/InfoCard';
 import { MoodCloud } from '@/components/MoodCloud';
 import { TabHeader } from '@/components/ScreenHeader';
 import { SleepDuration } from '@/components/SleepDuration';
-import { useTabSpace } from '@/components/TabBar';
+import { HelpButton, useTabSpace } from '@/components/TabBar';
 import { Card } from '@/components/ui/Card';
 import { CenterHero, layout, Loading, Segmented } from '@/components/ui/parts';
 import { Screen } from '@/components/ui/Screen';
-import { Radius, Ramp, Type } from '@/constants/theme';
+import { moodColor, Radius, Ramp, Type } from '@/constants/theme';
 import { useHistoryData } from '@/hooks/use-history-data';
 import { useSleepNights } from '@/hooks/use-sleep';
 import { BACKFILL_DAYS, backfillDays, type MoodEntry } from '@/services/moodService';
@@ -37,7 +38,7 @@ export default function RiwayatScreen() {
   const { loading, recent, averages, assessments } = useHistoryData();
   const [range, setRange] = useState<Range>('week');
   const nights = useSleepNights();
-  const space = useTabSpace();
+  const space = useTabSpace({ floatingHelp: false });
   const now = new Date();
 
   const isEmpty = !loading && recent.length === 0;
@@ -63,7 +64,7 @@ export default function RiwayatScreen() {
         <Loading />
       ) : (
         <ScrollView contentContainerStyle={[layout.content, { paddingBottom: space }]}>
-          {isEmpty ? <EmptyState /> : <MoodCard now={now} range={range} averages={averages} />}
+          {isEmpty ? <EmptyState /> : <MoodCard key={range} now={now} range={range} averages={averages} />}
 
           {nights.length > 0 ? <SleepTile now={now} nights={nights} /> : null}
 
@@ -73,6 +74,8 @@ export default function RiwayatScreen() {
           ))}
 
           <Who5Section assessments={assessments} />
+
+          <HelpButton style={styles.help} />
         </ScrollView>
       )}
     </Screen>
@@ -92,39 +95,96 @@ function EmptyState() {
   );
 }
 
-/** The week as a sky or the month as a calendar, with the average of what is shown. */
+/**
+ * A week as a sky or a month as a calendar, with the average of what is shown. The arrows go back
+ * as far as the first check-in, or the oldest day that can still be filled in.
+ */
 function MoodCard({ now, range, averages }: { now: Date; range: Range; averages: Record<string, number> }) {
-  const fillable = new Set(backfillDays(now));
-  const from =
-    range === 'week' ? addDays(now, -6) : new Date(now.getFullYear(), now.getMonth(), 1);
-  const shown = Object.entries(averages).filter(([day]) => day >= localDay(from) && day <= localDay(now));
+  // How many weeks or months back is shown. 0 is the current one.
+  const [back, setBack] = useState(0);
+  const week = range === 'week';
+  const days = backfillDays(now);
+  const fillable = new Set(days);
+
+  const end = week ? addDays(now, -7 * back) : new Date(now.getFullYear(), now.getMonth() - back + 1, 0);
+  const from = week ? addDays(end, -6) : new Date(now.getFullYear(), now.getMonth() - back, 1);
+  const fromDay = localDay(from);
+  const toDay = localDay(end);
+  const oldest = [...Object.keys(averages), days[days.length - 1]].sort()[0];
+  const canGoBack = fromDay > oldest;
+
+  const shown = Object.entries(averages).filter(([day]) => day >= fromDay && day <= toDay);
   const average = shown.length ? shown.reduce((sum, [, value]) => sum + value, 0) / shown.length : null;
-  const missed = [...fillable].some((day) => averages[day] === undefined);
+  const missing = days.filter((day) => averages[day] === undefined);
+  const missingHere = missing.some((day) => day >= fromDay && day <= toDay);
+  const missingEarlier = missing.some((day) => day < fromDay);
+  const unit = week ? 'minggu' : 'bulan';
 
   return (
     <Card style={styles.sky}>
-      <View style={styles.skyHead}>
-        <Text style={Type.soft}>{range === 'week' ? formatDayRange(from, now) : formatMonthYear(now)}</Text>
-        {average !== null ? (
-          <Text style={styles.average}>
-            {formatAverage(average)}
-            <Text style={Type.soft}> rata-rata</Text>
-          </Text>
-        ) : null}
+      <View style={styles.nav}>
+        <Arrow icon="arrow-left" label={`Lihat ${unit} sebelumnya`} disabled={!canGoBack} onPress={() => setBack(back + 1)} />
+        <Text style={Type.bodyBold}>{week ? formatDayRange(from, end) : formatMonthYear(from)}</Text>
+        <Arrow icon="arrow-right" label={`Lihat ${unit} berikutnya`} disabled={back === 0} onPress={() => setBack(back - 1)} />
       </View>
-      {range === 'week' ? (
-        <WeekSky now={now} averages={averages} fillable={fillable} />
+      {average !== null ? <AverageHeader average={average} /> : null}
+      {week ? (
+        <WeekSky now={now} end={end} averages={averages} fillable={fillable} />
       ) : (
-        <MonthSky now={now} averages={averages} fillable={fillable} />
+        <MonthSky now={now} month={from} averages={averages} fillable={fillable} />
       )}
-      {missed ? (
+      {missingHere || missingEarlier ? (
         <Text style={[Type.soft, layout.centerText]}>
-          {range === 'week'
-            ? `Hari terlewat bisa diisi sampai ${BACKFILL_DAYS} hari ke belakang lewat tampilan Bulan.`
-            : `Awan bertanda + bisa kamu isi, sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`}
+          {missingHere
+            ? `Awan bertanda + bisa kamu isi, sampai ${BACKFILL_DAYS} hari ke belakang. Boleh juga dibiarkan.`
+            : `Ada hari kosong di ${unit} sebelumnya yang masih bisa diisi.`}
         </Text>
       ) : null}
     </Card>
+  );
+}
+
+/** What the number means, in words, by the nearest mood score. */
+const MOOD_STATUS = ['Sedang berat', 'Agak berat', 'Cukup tenang', 'Terasa baik', 'Sangat baik'];
+
+function AverageHeader({ average }: { average: number }) {
+  return (
+    <View style={styles.metric}>
+      <View>
+        <Text style={Type.soft}>Mood rata-rata</Text>
+        <Text style={Type.stat}>
+          {formatAverage(average)}
+          <Text style={Type.soft}> / 5</Text>
+        </Text>
+      </View>
+      <View style={[styles.status, { backgroundColor: moodColor(average).tint }]}>
+        <Text style={Type.captionBold}>{MOOD_STATUS[Math.round(average) - 1]}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Arrow({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: 'arrow-left' | 'arrow-right';
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.arrow, disabled && styles.arrowOff]}>
+      <Icon name={icon} size={22} />
+    </Pressable>
   );
 }
 
@@ -224,9 +284,13 @@ function Who5Section({ assessments }: { assessments: Assessment[] }) {
 }
 
 const styles = StyleSheet.create({
-  sky: { padding: 12, gap: 10 },
-  skyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 6 },
-  average: { ...Type.stat, fontSize: 28, lineHeight: 34 },
+  sky: { padding: 16, gap: 10 },
+  metric: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  status: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.pill },
+  help: { alignSelf: 'center', marginTop: 4 },
+  nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  arrowOff: { opacity: 0.25 },
   sleepRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 56 },
   bar: { width: 12, borderRadius: Radius.pill, backgroundColor: Ramp.primary[100] },

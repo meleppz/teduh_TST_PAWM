@@ -8,7 +8,7 @@ import { describeSleep } from '@/services/sleepInsight';
 import { loadSleep, SLEEP_DAYS, type SleepState } from '@/services/tidurkuService';
 import { addDays, formatDayMonth, localDay } from '@/utils/date';
 
-type Content = { title: string; body: string; action?: string };
+type Content = { title: string; body: string; action?: string; unlinked?: boolean };
 
 const PROBLEMS = {
   expired: 'Sesi TidurKu sudah habis.',
@@ -23,6 +23,7 @@ async function loadContent(): Promise<Content> {
       title: 'Tidur · Belum tertaut',
       body: 'Tautkan akun TidurKu untuk melihat mood-mu setelah tidur cukup dan kurang.',
       action: 'Tautkan TidurKu',
+      unlinked: true,
     };
   }
 
@@ -38,8 +39,8 @@ async function loadContent(): Promise<Content> {
   return { title, body: problem ? `${body}\n\n${problem} Data tidur per ${since}.` : body, action };
 }
 
-/** What sleep from TidurKu says next to the mood notes, on the Wawasan screen. */
-export function SleepCard() {
+/** Loads what the sleep card says; refreshes whenever the screen regains focus. */
+export function useSleepContent(): Content {
   const [content, setContent] = useState<Content>({ title: 'Tidur', body: 'Memuat data tidur…' });
 
   useFocusEffect(
@@ -57,6 +58,10 @@ export function SleepCard() {
     }, []),
   );
 
+  return content;
+}
+
+export function SleepCardView({ content }: { content: Content }) {
   return (
     <InfoCard
       tone="white"
@@ -67,4 +72,9 @@ export function SleepCard() {
       art={<Mascot name="sleep" width={72} />}
     />
   );
+}
+
+/** What sleep from TidurKu says next to the mood notes, on the Wawasan screen. */
+export function SleepCard() {
+  return <SleepCardView content={useSleepContent()} />;
 }

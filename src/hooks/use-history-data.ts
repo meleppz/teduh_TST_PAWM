@@ -7,15 +7,13 @@ import {
   type MoodEntry,
 } from '@/services/moodService';
 import { listAssessments, type Assessment } from '@/services/who5Service';
-import { addDays, localDay } from '@/utils/date';
-
 import { useRestoreTick } from './use-restore-tick';
 
 export type HistoryData = {
   loading: boolean;
   /** Latest two check-ins, newest first. */
   recent: MoodEntry[];
-  /** Average mood per local day (`YYYY-MM-DD`). Covers at least the current week and month. */
+  /** Average mood per local day (`YYYY-MM-DD`). Covers every day with a check-in. */
   averages: Record<string, number>;
   /** WHO-5 results, oldest first. */
   assessments: Assessment[];
@@ -35,11 +33,10 @@ export function useHistoryData(): HistoryData {
       void restored; // new data arrived from the server: load again
       (async () => {
         try {
-          // 37 days always reaches back to the start of both the current week and month.
-          const fromDay = localDay(addDays(new Date(), -37));
           const [recent, averageRows, assessments] = await Promise.all([
             getRecentEntries(2),
-            getDailyAverages(fromDay),
+            // All of them: Riwayat can be paged back to the first check-in.
+            getDailyAverages('0000-01-01'),
             listAssessments(6),
           ]);
           const averages = Object.fromEntries(averageRows.map((r) => [r.day, r.average]));

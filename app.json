@@ -34,6 +34,12 @@
           "imageWidth": 200
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Teduh memakai lokasimu untuk menentukan kota terdekat, untuk cuaca dan rata-rata tidur kota."
+        }
+      ],
       "expo-sqlite",
       "expo-secure-store"
     ],

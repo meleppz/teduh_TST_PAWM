@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.teduh.app",
       "adaptiveIcon": {
         "backgroundColor": "#0F7A88",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

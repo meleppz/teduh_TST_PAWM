@@ -38,7 +38,12 @@ export const config = {
   tidurkuApiKey: process.env.TIDURKU_API_KEY ?? '',
   /** Public address of this service, used in the link of the verification email. */
   publicUrl: (process.env.PUBLIC_URL || 'https://teduh.stei.site').replace(/\/+$/, ''),
-  /** Email: with RESEND_API_KEY verification emails are sent; without it they are only logged (not in production). */
+  /**
+   * Email: Gmail (GMAIL_USER + GMAIL_APP_PASSWORD) or else Resend (RESEND_API_KEY) sends the verification email;
+   * with neither it is only logged (not in production). Google shows the app password in groups of four.
+   */
+  gmailUser: (process.env.GMAIL_USER ?? '').trim(),
+  gmailAppPassword: (process.env.GMAIL_APP_PASSWORD ?? '').replace(/\s+/g, ''),
   resendApiKey: process.env.RESEND_API_KEY ?? '',
   mailFrom: process.env.MAIL_FROM || 'Teduh <onboarding@resend.dev>',
   /**
